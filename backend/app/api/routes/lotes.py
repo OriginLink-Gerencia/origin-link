@@ -6,11 +6,10 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_usuario_actual
 from app.db.session import get_db
-from app.models.enums import EstadoVinculo, ProcesoCafe, TipoOrganizacion
+from app.models.enums import EscalaLote, EstadoVinculo, ProcesoCafe, TipoDocumento, TipoOrganizacion
 from app.models.identidad import Organizacion, Usuario
 from app.models.lotes import Lote
 from app.models.proveedores import Proveedor
-from app.models.enums import EscalaLote, TipoDocumento
 from app.schemas.lotes import (
     UNIDADES_DENSIDAD,
     VARIEDADES_PERU,

@@ -61,7 +61,9 @@ def _pendiente(db: Session, usuario: Usuario, proveedor_id: int) -> Proveedor:
 
 
 @router.post("/{proveedor_id}/aprobar", response_model=VinculoOut)
-def aprobar(proveedor_id: int, usuario: Usuario = Depends(exigir_cooperativa), db: Session = Depends(get_db)) -> VinculoOut:
+def aprobar(
+    proveedor_id: int, usuario: Usuario = Depends(exigir_cooperativa), db: Session = Depends(get_db)
+) -> VinculoOut:
     """A1: el proveedor verifica al comprador y habilita sus compras y la vista de sus lotes."""
     prov = _pendiente(db, usuario, proveedor_id)
     prov.estado_vinculo = EstadoVinculo.VINCULADO
@@ -71,7 +73,9 @@ def aprobar(proveedor_id: int, usuario: Usuario = Depends(exigir_cooperativa), d
 
 
 @router.post("/{proveedor_id}/rechazar", status_code=status.HTTP_204_NO_CONTENT)
-def rechazar(proveedor_id: int, usuario: Usuario = Depends(exigir_cooperativa), db: Session = Depends(get_db)) -> Response:
+def rechazar(
+    proveedor_id: int, usuario: Usuario = Depends(exigir_cooperativa), db: Session = Depends(get_db)
+) -> Response:
     """A1: el comprador no queda habilitado; el tostador puede volver a invitar."""
     prov = _pendiente(db, usuario, proveedor_id)
     prov.estado_vinculo = EstadoVinculo.SIN_VINCULAR
