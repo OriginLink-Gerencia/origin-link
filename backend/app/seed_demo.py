@@ -72,12 +72,12 @@ def sembrar(db: Session, hoy: dt.date | None = None) -> bool:
         organizacion_proveedora_id=coop.id, codigo="JAEN-2026-07", region="Cajamarca", finca="Finca El Mirador",
         variedad="Caturra", proceso=ProcesoCafe.LAVADO, cosecha="2026", altitud_msnm=1650,
         cantidad_disponible_kg=Decimal(300), precio_kg=Decimal("28.5"), cantidad_minima_kg=Decimal(30),
-        plazo_entrega_dias=10, caracteristicas="Notas a panela y cacao; 84 puntos declarados",
+        plazo_entrega_dias=10, peso_saco_kg=Decimal(46), caracteristicas="Notas a panela y cacao; 84 puntos declarados",
     )  # fmt: skip
     lote_pepe = Lote(
         proveedor_id=don_pepe.id, codigo="DONPEPE-2026-01", region="Junín", variedad="Catimor",
         proceso=ProcesoCafe.NATURAL, cosecha="2026", altitud_msnm=1400,
-        cantidad_disponible_kg=Decimal(120), precio_kg=Decimal(24), plazo_entrega_dias=5,
+        cantidad_disponible_kg=Decimal(120), precio_kg=Decimal(24), plazo_entrega_dias=5, peso_saco_kg=Decimal(69),
     )  # fmt: skip
     db.add_all([lote_coop, lote_pepe])
     db.flush()

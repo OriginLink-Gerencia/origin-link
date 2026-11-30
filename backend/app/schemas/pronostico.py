@@ -30,6 +30,35 @@ class FactoresRecomendacion(BaseModel):
     metodo_pronostico: Literal["TCN", "PROMEDIO_MOVIL"]
 
 
+class PropuestaSacos(BaseModel):
+    """J1: la necesidad convertida a la presentación del proveedor (sacos enteros)."""
+
+    faltante_kg: Kg  # lo que falta según el cálculo
+    peso_saco_kg: Kg
+    sacos: int
+    kg_a_comprar: Kg  # sacos × peso del saco
+    excedente_kg: Kg  # kg_a_comprar − faltante
+
+
+class ImportePorGrano(BaseModel):
+    tipo_grano: str  # variedad y proceso de las compras recientes
+    kg: Kg
+    precio_promedio_kg: Kg  # soles
+    importe: Kg
+
+
+class PresupuestoEstimado(BaseModel):
+    """G4: valoriza los kg sugeridos con los precios de compras recientes. Es una estimación."""
+
+    estimado: bool = True
+    moneda: str = "PEN"
+    periodo_desde: dt.date | None
+    periodo_hasta: dt.date | None
+    total: Kg
+    por_tipo: list[ImportePorGrano]
+    nota: str
+
+
 class RecomendacionOut(BaseModel):
     """HU-21. No recomienda proveedor: solo cuánto y cuándo."""
 
@@ -39,6 +68,8 @@ class RecomendacionOut(BaseModel):
     dias_cobertura_actual: int | None  # días que alcanzan las existencias; None si no hay consumo pronosticado
     factores: FactoresRecomendacion
     explicacion: str  # texto legible con el cálculo
+    propuesta_sacos: PropuestaSacos | None = None  # solo si el lote de referencia tiene peso de saco
+    presupuesto: PresupuestoEstimado | None = None  # solo si hay compras recientes con las que valorar
 
 
 class AlertaOut(BaseModel):

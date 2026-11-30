@@ -45,6 +45,11 @@ class Compra(Timestamps, Base):
         server_default=EstadoCompra.PENDIENTE.value,
     )
     observaciones: Mapped[str | None] = mapped_column(Text)
+    # J3: moneda de la operación, tipo de cambio a soles (1 si es PEN) e IGV
+    moneda: Mapped[str] = mapped_column(String(3), default="PEN", server_default="PEN")
+    tipo_cambio: Mapped[Decimal] = mapped_column(Numeric(8, 4), default=Decimal(1), server_default="1")
+    igv_aplica: Mapped[bool] = mapped_column(default=False, server_default="false")
+    igv_porcentaje: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("18"), server_default="18")
 
     lote: Mapped[Lote] = relationship()
     proveedor: Mapped[Proveedor] = relationship()

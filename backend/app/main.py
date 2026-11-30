@@ -6,6 +6,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import (
     auth,
     compras,
+    configuracion,
     consumo,
     documentos,
     existencias,
@@ -43,6 +44,7 @@ app.include_router(proveedores.router, prefix=settings.api_prefix)
 app.include_router(vinculos.router, prefix=settings.api_prefix)
 app.include_router(lotes.router, prefix=settings.api_prefix)
 app.include_router(documentos.router, prefix=settings.api_prefix)
+app.include_router(configuracion.router, prefix=settings.api_prefix)
 app.include_router(compras.router, prefix=settings.api_prefix)
 app.include_router(movimientos.router, prefix=settings.api_prefix)
 app.include_router(existencias.router, prefix=settings.api_prefix)

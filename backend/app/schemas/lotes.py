@@ -4,6 +4,7 @@ from datetime import datetime
 from decimal import Decimal
 
 import re
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
@@ -45,6 +46,8 @@ class LoteIn(BaseModel):
     densidad_unidad: str | None = None
     puntaje_cata: Decimal | None = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
     escala: EscalaLote | None = None  # Á5
+    peso_saco_kg: Decimal | None = Field(default=None, gt=0, le=200, max_digits=6, decimal_places=2)  # J1
+    moneda: Literal["PEN", "USD"] = "PEN"  # J3: moneda del precio
 
     @field_validator("codigo_proveedor")
     @classmethod
@@ -75,6 +78,7 @@ class DisponibilidadUpdate(BaseModel):
     cantidad_minima_kg: Kg | None = None
     plazo_entrega_dias: int | None = Field(default=None, ge=0, le=180)
     publicado: bool | None = None
+    peso_saco_kg: Decimal | None = Field(default=None, gt=0, le=200, max_digits=6, decimal_places=2)
 
 
 class LoteOut(Esquema):
@@ -101,6 +105,8 @@ class LoteOut(Esquema):
     densidad_unidad: str | None = None
     puntaje_cata: Medida | None = None
     escala: EscalaLote | None = None
+    peso_saco_kg: Medida | None = None  # J1: presentación en kg por saco
+    moneda: str = "PEN"  # J3
     cantidad_disponible_kg: Kg
     precio_kg: Soles
     cantidad_minima_kg: Kg

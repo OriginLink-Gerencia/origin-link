@@ -2,6 +2,7 @@
 
 import datetime as dt
 from decimal import Decimal
+from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -16,6 +17,11 @@ class CompraIn(BaseModel):
     fecha_compra: dt.date
     fecha_entrega_acordada: dt.date
     observaciones: str | None = None
+    # J3: sin moneda se usa la del lote; en USD el tipo de cambio (soles por dólar) es obligatorio
+    moneda: Literal["PEN", "USD"] | None = None
+    tipo_cambio: Decimal | None = Field(default=None, gt=0, max_digits=8, decimal_places=4)
+    igv_aplica: bool = False  # el equipo validará las reglas por tipo de operación; aquí se elige por compra
+    igv_porcentaje: Decimal = Field(default=Decimal(18), ge=0, le=30, max_digits=5, decimal_places=2)
 
     @model_validator(mode="after")
     def entrega_posterior(self):
@@ -67,7 +73,14 @@ class CompraOut(Esquema):
     proveedor_nombre: str
     cantidad_kg: Kg
     precio_kg: Soles
-    total: Soles
+    total: Soles  # subtotal sin IGV, en la moneda de la operación
+    moneda: str
+    tipo_cambio: Medida
+    igv_aplica: bool
+    igv_porcentaje: Medida
+    igv_monto: Soles
+    total_con_igv: Soles
+    total_pen: Soles  # total con IGV convertido a soles
     fecha_compra: dt.date
     fecha_entrega_acordada: dt.date
     estado: EstadoCompra

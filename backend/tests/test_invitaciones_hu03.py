@@ -89,7 +89,7 @@ def test_invitacion_publica_y_registro_completo(contexto):
     assert client.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"}).status_code == 200
     with Session(engine) as db:
         proveedor = db.get(Proveedor, proveedor_id)
-        assert proveedor.estado_vinculo == EstadoVinculo.VINCULADO
+        assert proveedor.estado_vinculo == EstadoVinculo.PENDIENTE  # A1: falta la aprobación del proveedor
         assert proveedor.organizacion_proveedora_id is not None
         assert db.scalar(select(Invitacion).where(Invitacion.token == "token-prueba")).usada_en is not None
     assert client.get("/api/v1/invitaciones/token-prueba").json()["vigente"] is False

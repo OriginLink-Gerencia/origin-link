@@ -35,6 +35,7 @@ class Lote(Timestamps, Base):
         ),
         CheckConstraint("cantidad_disponible_kg >= 0", name="ck_lote_cantidad_no_negativa"),
         CheckConstraint("altitud_msnm IS NULL OR altitud_msnm >= 0", name="ck_lote_altitud_no_negativa"),
+        CheckConstraint("peso_saco_kg IS NULL OR peso_saco_kg > 0", name="ck_lote_saco_positivo"),
         CheckConstraint("humedad_pct IS NULL OR (humedad_pct >= 0 AND humedad_pct <= 100)", name="ck_lote_humedad"),
         CheckConstraint("actividad_agua IS NULL OR (actividad_agua >= 0 AND actividad_agua <= 1)", name="ck_lote_aw"),
         CheckConstraint("puntaje_cata IS NULL OR (puntaje_cata >= 0 AND puntaje_cata <= 100)", name="ck_lote_puntaje"),
@@ -61,6 +62,10 @@ class Lote(Timestamps, Base):
     cantidad_minima_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2), default=0, server_default="0")
     plazo_entrega_dias: Mapped[int] = mapped_column(Integer, default=7, server_default="7")
     publicado: Mapped[bool] = mapped_column(default=True, server_default="true")
+
+    # J1: presentación del lote (kg por saco, ej. 46 o 69) y moneda del precio (J3)
+    peso_saco_kg: Mapped[Decimal | None] = mapped_column(Numeric(6, 2))
+    moneda: Mapped[str] = mapped_column(String(3), default="PEN", server_default="PEN")
 
     # Á1: código corto del proveedor con prefijo de país (ej. "PE-MC"), junto al nombre y buscable
     codigo_proveedor: Mapped[str | None] = mapped_column(String(20), index=True)

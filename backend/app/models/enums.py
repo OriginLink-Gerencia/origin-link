@@ -11,6 +11,7 @@ class TipoOrganizacion(enum.StrEnum):
 class EstadoVinculo(enum.StrEnum):
     SIN_VINCULAR = "SIN_VINCULAR"
     INVITADO = "INVITADO"
+    PENDIENTE = "PENDIENTE"  # A1: el proveedor aceptó, falta que apruebe al comprador
     VINCULADO = "VINCULADO"
 
 

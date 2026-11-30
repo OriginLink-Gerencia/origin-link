@@ -35,6 +35,7 @@ def pronostico(
 def recomendacion(
     plazo_entrega_dias: int | None = Query(default=None, ge=0, le=180),
     cantidad_minima_kg: Decimal | None = Query(default=None, ge=0, max_digits=10, decimal_places=2),
+    peso_saco_kg: Decimal | None = Query(default=None, gt=0, le=200, max_digits=6, decimal_places=2),
     usuario: Usuario = Depends(exigir_tostador),
     db: Session = Depends(get_db),
     hoy: dt.date = Depends(get_hoy),
@@ -45,9 +46,8 @@ def recomendacion(
     simula las condiciones de otro lote.
     """
     try:
-        return servicio.recomendar(
-            servicio.calcular_situacion(db, usuario, hoy, plazo_entrega_dias, cantidad_minima_kg), hoy
-        )
+        situacion = servicio.calcular_situacion(db, usuario, hoy, plazo_entrega_dias, cantidad_minima_kg, peso_saco_kg)
+        return servicio.recomendar(situacion, hoy, db, usuario.organizacion_id)
     except HistorialInsuficiente as e:
         raise HTTPException(status_code=409, detail=str(e)) from None
 
