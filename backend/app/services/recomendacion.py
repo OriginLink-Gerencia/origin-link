@@ -163,7 +163,10 @@ def presupuesto_estimado(db: Session, tostador_id: int, kg: Decimal, hoy: dt.dat
         precio = (soles / kg_tipo).quantize(centimos, ROUND_HALF_UP)
         filas.append(
             ImportePorGrano(
-                tipo_grano=tipo, kg=kg_asignado, precio_promedio_kg=precio, importe=(kg_asignado * precio).quantize(centimos)
+                tipo_grano=tipo,
+                kg=kg_asignado,
+                precio_promedio_kg=precio,
+                importe=(kg_asignado * precio).quantize(centimos),
             )
         )
     return PresupuestoEstimado(
@@ -211,9 +214,7 @@ def recomendar(c: Calculo, hoy: dt.date, db: Session | None = None, tostador_id:
     faltante = necesario.to_integral_value(rounding=ROUND_CEILING) if necesario > 0 else Decimal(0)
     propuesta = propuesta_en_sacos(faltante, c.minimo, c.peso_saco)
     kg_presupuesto = propuesta.kg_a_comprar if propuesta else cantidad
-    presupuesto = (
-        presupuesto_estimado(db, tostador_id, kg_presupuesto, hoy) if db is not None and tostador_id else None
-    )
+    presupuesto = presupuesto_estimado(db, tostador_id, kg_presupuesto, hoy) if db is not None and tostador_id else None
     return RecomendacionOut(
         fecha_limite_compra=fecha,
         cantidad_sugerida_kg=cantidad,

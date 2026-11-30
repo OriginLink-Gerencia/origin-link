@@ -35,7 +35,9 @@ def test_j2_sin_rendimiento_usa_el_configurado(como):
 
 @pytest.mark.parametrize("rend", [0.3, 1.2, 0])
 def test_j2_rendimiento_fuera_de_rango(como, rend):
-    assert como("a").post("/api/v1/conversiones-tostado", json={"kg_tostado": 10, "rendimiento": rend}).status_code == 422
+    assert (
+        como("a").post("/api/v1/conversiones-tostado", json={"kg_tostado": 10, "rendimiento": rend}).status_code == 422
+    )
 
 
 def test_j2_la_cooperativa_no_usa_la_conversion(como):
@@ -48,7 +50,9 @@ def test_j2_la_cooperativa_no_usa_la_conversion(como):
 @pytest.fixture
 def lote(como, usuarios, vincular, crear_lote):
     vincular(usuarios["a"].organizacion_id, usuarios["coop"].organizacion_id)
-    return crear_lote(coop_id=usuarios["coop"].organizacion_id, peso_saco_kg=Decimal(46), moneda="USD", precio_kg=Decimal(9))
+    return crear_lote(
+        coop_id=usuarios["coop"].organizacion_id, peso_saco_kg=Decimal(46), moneda="USD", precio_kg=Decimal(9)
+    )
 
 
 def _comprar(c, lote_id, **extra):
@@ -92,7 +96,9 @@ def test_j1_la_necesidad_se_convierte_en_sacos_con_excedente(como, db, usuarios,
     assert r.status_code == 200, r.text
     p = r.json()["propuesta_sacos"]
     assert p["peso_saco_kg"] == 46 and p["sacos"] >= 1
-    assert p["kg_a_comprar"] == p["sacos"] * 46 and p["excedente_kg"] == pytest.approx(p["kg_a_comprar"] - p["faltante_kg"])
+    assert p["kg_a_comprar"] == p["sacos"] * 46 and p["excedente_kg"] == pytest.approx(
+        p["kg_a_comprar"] - p["faltante_kg"]
+    )
     assert p["excedente_kg"] < 46  # un saco menos no cubriría lo que falta
 
 
@@ -137,13 +143,25 @@ def test_a1_un_comprador_pendiente_no_ve_lotes_ni_compra(como, usuarios, pendien
     lote = crear_lote(coop_id=usuarios["coop"].organizacion_id)
     assert como("a").get(LOTES).json() == []
     assert _comprar(como("a"), lote.id).status_code == 404
-    assert como("coop").post(LOTES, json={"codigo": "X", "region": "Cajamarca", "variedad": "Caturra", "proceso": "LAVADO",
-        "cosecha": "2026", "cantidad_disponible_kg": 10, "precio_kg": 5}).status_code == 400  # sin vínculo aprobado  # fmt: skip
+    nuevo = {
+        "codigo": "X",
+        "region": "Cajamarca",
+        "variedad": "Caturra",
+        "proceso": "LAVADO",
+        "cosecha": "2026",
+        "cantidad_disponible_kg": 10,
+        "precio_kg": 5,
+    }
+    assert como("coop").post(LOTES, json=nuevo).status_code == 400  # sin vínculo aprobado
 
 
 def test_a1_la_cooperativa_ve_los_datos_del_comprador_y_lo_aprueba(como, usuarios, pendiente, crear_lote, db):
     lista = como("coop").get("/api/v1/vinculos").json()
-    assert (lista[0]["estado"], lista[0]["tostador"], lista[0]["proveedor_id"]) == ("PENDIENTE", "Tostaduría A", pendiente.id)
+    assert (lista[0]["estado"], lista[0]["tostador"], lista[0]["proveedor_id"]) == (
+        "PENDIENTE",
+        "Tostaduría A",
+        pendiente.id,
+    )
     r = como("coop").post(f"/api/v1/vinculos/{pendiente.id}/aprobar")
     assert r.status_code == 200 and r.json()["estado"] == "VINCULADO"
     lote = crear_lote(coop_id=usuarios["coop"].organizacion_id)

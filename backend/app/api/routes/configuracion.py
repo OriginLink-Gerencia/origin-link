@@ -58,7 +58,11 @@ def actualizar(
 
 def _salida(c: ConversionTostado) -> ConversionOut:
     return ConversionOut(
-        id=c.id, kg_tostado=c.kg_tostado, rendimiento=c.rendimiento, kg_verde=c.kg_verde, creado_en=c.creado_en.isoformat()
+        id=c.id,
+        kg_tostado=c.kg_tostado,
+        rendimiento=c.rendimiento,
+        kg_verde=c.kg_verde,
+        creado_en=c.creado_en.isoformat(),
     )
 
 

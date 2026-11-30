@@ -26,7 +26,9 @@ class Organizacion(Timestamps, Base):
     # Solo tostadores: semanas de consumo que debe cubrir cada compra (HU-21).
     semanas_cobertura: Mapped[int] = mapped_column(Integer, default=2, server_default="2")
     # J2: kg de café tostado que salen de 1 kg de café verde, como fracción (0.80 = 80 %). Solo tostadores.
-    rendimiento_tostado: Mapped[Decimal] = mapped_column(Numeric(4, 3), default=Decimal("0.800"), server_default="0.800")
+    rendimiento_tostado: Mapped[Decimal] = mapped_column(
+        Numeric(4, 3), default=Decimal("0.800"), server_default="0.800"
+    )
 
     usuarios: Mapped[list[Usuario]] = relationship(back_populates="organizacion")
 

@@ -13,7 +13,6 @@ from app.models.proveedores import Invitacion, Proveedor
 from app.schemas.auth import RegistroPorInvitacionIn
 from app.services.auth_service import CorreoDuplicado
 
-
 # Un vínculo aceptado pero aún no aprobado también ocupa la invitación.
 EN_USO = (EstadoVinculo.VINCULADO, EstadoVinculo.PENDIENTE)
 
@@ -82,7 +81,9 @@ def registrar_cooperativa(db: Session, datos: RegistroPorInvitacionIn) -> Usuari
     db.add(usuario)
     db.flush()
     proveedor.organizacion_proveedora_id = organizacion.id
-    proveedor.estado_vinculo = EstadoVinculo.PENDIENTE  # A1: el proveedor aprueba al comprador antes de habilitar compras
+    proveedor.estado_vinculo = (
+        EstadoVinculo.PENDIENTE
+    )  # A1: el proveedor aprueba al comprador antes de habilitar compras
     inv.usada_en = datetime.now(UTC)
     try:
         db.commit()
@@ -113,7 +114,9 @@ def aceptar_por_usuario(db: Session, token: str, usuario: Usuario) -> dict:
     if ya is not None:
         raise VinculoExistente
     proveedor.organizacion_proveedora_id = usuario.organizacion_id
-    proveedor.estado_vinculo = EstadoVinculo.PENDIENTE  # A1: el proveedor aprueba al comprador antes de habilitar compras
+    proveedor.estado_vinculo = (
+        EstadoVinculo.PENDIENTE
+    )  # A1: el proveedor aprueba al comprador antes de habilitar compras
     inv.usada_en = datetime.now(UTC)
     try:
         db.commit()

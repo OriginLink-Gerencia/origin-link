@@ -51,9 +51,7 @@ def _visibles(usuario: Usuario):
     )
 
 
-@router.post(
-    "/lotes/{lote_id}/documentos", response_model=DocumentoOut, status_code=status.HTTP_201_CREATED
-)
+@router.post("/lotes/{lote_id}/documentos", response_model=DocumentoOut, status_code=status.HTTP_201_CREATED)
 async def adjuntar(
     lote_id: int,
     tipo: TipoDocumento = Form(...),
@@ -76,7 +74,9 @@ async def adjuntar(
         )
     )
     if adjuntos >= MAX_POR_ORGANIZACION:
-        raise HTTPException(status_code=409, detail=f"Cada lote admite hasta {MAX_POR_ORGANIZACION} documentos por organización")
+        raise HTTPException(
+            status_code=409, detail=f"Cada lote admite hasta {MAX_POR_ORGANIZACION} documentos por organización"
+        )
     doc = DocumentoLote(
         lote_id=lote.id,
         organizacion_id=usuario.organizacion_id,
@@ -93,7 +93,9 @@ async def adjuntar(
 
 
 @router.get("/lotes/{lote_id}/documentos", response_model=list[DocumentoOut])
-def listar(lote_id: int, usuario: Usuario = Depends(get_usuario_actual), db: Session = Depends(get_db)) -> list[DocumentoOut]:
+def listar(
+    lote_id: int, usuario: Usuario = Depends(get_usuario_actual), db: Session = Depends(get_db)
+) -> list[DocumentoOut]:
     _lote_visible(db, usuario, lote_id)
     docs = db.scalars(
         select(DocumentoLote).where(DocumentoLote.lote_id == lote_id, _visibles(usuario)).order_by(DocumentoLote.id)
@@ -122,7 +124,9 @@ def descargar(
 
 
 @router.delete("/documentos/{documento_id}", status_code=status.HTTP_204_NO_CONTENT)
-def eliminar(documento_id: int, usuario: Usuario = Depends(get_usuario_actual), db: Session = Depends(get_db)) -> Response:
+def eliminar(
+    documento_id: int, usuario: Usuario = Depends(get_usuario_actual), db: Session = Depends(get_db)
+) -> Response:
     doc = _documento_accesible(db, usuario, documento_id)
     if doc.organizacion_id != usuario.organizacion_id:
         raise HTTPException(status_code=403, detail="Solo quien adjuntó el documento puede eliminarlo")

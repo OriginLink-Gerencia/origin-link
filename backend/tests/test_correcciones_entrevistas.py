@@ -34,7 +34,12 @@ def test_a1_a5_la_cooperativa_publica_un_lote_con_ficha_tecnica_completa(como, c
     lote = r.json()
     assert lote["codigo_proveedor"] == "PE-MC"  # se normaliza a mayúsculas
     assert (lote["zona"], lote["humedad_pct"], lote["actividad_agua"]) == ("Jaén", 10.8, 0.55)
-    assert (lote["densidad"], lote["densidad_unidad"], lote["puntaje_cata"], lote["escala"]) == (720, "g/L", 86.5, "NANOLOTE")
+    assert (lote["densidad"], lote["densidad_unidad"], lote["puntaje_cata"], lote["escala"]) == (
+        720,
+        "g/L",
+        86.5,
+        "NANOLOTE",
+    )
 
 
 @pytest.mark.parametrize(
@@ -157,7 +162,11 @@ def test_g1_variacion_de_precio_exige_motivo_y_conserva_el_valor_original(como, 
     c = r.json()
     assert c["precio_kg"] == 30  # el precio acordado de la orden no cambia
     rec = c["recepcion"]
-    assert (rec["precio_final_kg"], rec["variacion_precio_kg"], rec["motivo_variacion_precio"]) == (27, -3, "Puntaje menor al acordado")
+    assert (rec["precio_final_kg"], rec["variacion_precio_kg"], rec["motivo_variacion_precio"]) == (
+        27,
+        -3,
+        "Puntaje menor al acordado",
+    )
     assert rec["total_final"] == 58 * 27
 
 
