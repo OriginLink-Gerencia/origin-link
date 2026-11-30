@@ -9,6 +9,7 @@ import {
   dateLabel,
   kg,
   money,
+  moneyIn,
   pending,
   received,
   visibleLots,
@@ -103,8 +104,20 @@ export function Orders() {
               <dl className="specs">
                 {[
                   ["Acordado", kg(o.kg)],
-                  ["Precio por kg", money(o.price)],
-                  ["Importe", money(o.kg * o.price)],
+                  ["Precio por kg", moneyIn(o.price, o.currency)],
+                  ["Importe", moneyIn(o.kg * o.price, o.currency)],
+                  ...(o.vatApplies
+                    ? [
+                        ["IGV (" + o.vatPct + " %)", moneyIn(o.vat ?? 0, o.currency)],
+                        ["Total con IGV", moneyIn(o.totalWithVat ?? 0, o.currency)],
+                      ]
+                    : [["IGV", "No aplicado"]]),
+                  ...(o.currency === "USD"
+                    ? [
+                        ["Tipo de cambio", "S/ " + (o.rate ?? 1).toFixed(4) + " por US$"],
+                        ["Total en soles", money(o.totalPen ?? 0)],
+                      ]
+                    : []),
                   ["Recibido", kg(received(o))],
                   ["Saldo pendiente", kg(remain)],
                   [
@@ -125,7 +138,7 @@ export function Orders() {
                 <p key={i}>
                   Recepción {i + 1} · {dateLabel(r.date)} · {kg(r.kg)}
                   {r.finalPrice != null && r.finalPrice !== o.price
-                    ? " · Precio final " + money(r.finalPrice) + " (" + (r.priceReason ?? "") + ")"
+                    ? " · Precio final " + moneyIn(r.finalPrice, o.currency) + " (" + (r.priceReason ?? "") + ")"
                     : ""}
                   {r.score != null ? " · Cata " + r.score : ""}
                   {r.note ? " · " + r.note : ""}
@@ -179,7 +192,7 @@ export function Orders() {
                       </label>
                     </div>
                     <p>
-                      Precio acordado en la orden: {money(o.price)} por kg. Si el café recibido
+                      Precio acordado en la orden: {moneyIn(o.price, o.currency)} por kg. Si el café recibido
                       difiere de lo acordado, ajusta el precio final y explica el motivo; la orden
                       conserva sus valores originales.
                     </p>

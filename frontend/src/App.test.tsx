@@ -40,6 +40,20 @@ test("la recepción conserva el precio final, su motivo y la evaluación de cali
   expect(recibida.receipts[0]).toMatchObject({ finalPrice: 26, priceReason: "Puntaje menor", score: 82, flavor: "Cacao" });
 });
 
+test("la compra en dólares trae tipo de cambio, IGV y total en soles (J3)", () => {
+  const o = toOrder({ ...purchase, moneda: "USD", tipo_cambio: 3.75, igv_aplica: true, igv_porcentaje: 18, igv_monto: 205.2, total_con_igv: 1345.2, total_pen: 5044.5 });
+  expect(o).toMatchObject({ currency: "USD", rate: 3.75, vatApplies: true, vatPct: 18, vat: 205.2, totalWithVat: 1345.2, totalPen: 5044.5 });
+});
+
+test("el lote trae el peso del saco y la moneda (J1 y J3)", () => {
+  expect(toLot({ ...lot, peso_saco_kg: 46, moneda: "USD" }, 1)).toMatchObject({ sackKg: 46, currency: "USD" });
+});
+
+test("un proveedor pendiente de aprobación no cuenta como vinculado (A1)", () => {
+  const base = { id: 2, nombre: "Finca", region: null, contacto_nombre: null, contacto_telefono: null, contacto_email: null, invitacion_vigente: null };
+  expect(toSupplier({ ...base, estado_vinculo: "PENDIENTE" })).toMatchObject({ pending: true, linked: false, invited: false });
+});
+
 test("una compra pendiente tiene saldo y una recibida o anulada no", () => {
   expect(pending(toOrder(purchase))).toBe(40);
   const recibida = toOrder({ ...purchase, estado: "RECIBIDA", recepcion: { fecha_recepcion: "2026-11-08", cantidad_recibida_kg: 38, observaciones: "Faltaron 2 kg" } });

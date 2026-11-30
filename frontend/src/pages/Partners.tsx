@@ -96,7 +96,7 @@ function DirectoryCard({ p }: { p: Supplier }) {
         </div>
         <span className="tag">
           {translate(
-            p.linked ? "Vinculado" : active ? "Invitado" : "Sin vincular",
+            p.linked ? "Vinculado" : p.pending ? "Pendiente de aprobación" : active ? "Invitado" : "Sin vincular",
           )}
         </span>
       </header>
@@ -121,6 +121,8 @@ function DirectoryCard({ p }: { p: Supplier }) {
             <Action secondary to={"/lotes?proveedor=" + p.id}>
               Ver lotes
             </Action>
+          ) : p.pending ? (
+            <p>El proveedor aceptó. Podrás ver sus lotes y comprar cuando apruebe tu solicitud.</p>
           ) : !active ? (
             <button onClick={() => void s.invite(p.id)}>
               Invitar proveedor
@@ -187,7 +189,8 @@ export default function Partners() {
       </>
     );
   const active = s.relations.filter((r) => r.entry.linked),
-    invitations = s.relations.filter((r) => !r.entry.linked);
+    requests = s.relations.filter((r) => r.entry.pending),
+    invitations = s.relations.filter((r) => !r.entry.linked && !r.entry.pending);
   return (
     <>
       <Header eyebrow={s.name} title={translate("Vínculos y pedidos")}>
@@ -218,6 +221,38 @@ export default function Partners() {
         {translate(
           !active.length && <p>Aún no tienes tostadoras vinculadas.</p>,
         )}
+      </Panel>
+      <Panel title={"Solicitudes de compradores por aprobar (" + requests.length + ")"}>
+        {translate(
+          !requests.length ? (
+            <p>No tienes solicitudes pendientes. Un comprador solo ve tus lotes y puede comprarlos cuando lo apruebas.</p>
+          ) : (
+            <p>Verifica quién es el comprador antes de habilitarlo: hasta que lo apruebes no ve tus lotes ni puede comprarlos.</p>
+          ),
+        )}
+        <div className="network-list">
+          {requests.map((r) => (
+            <article className="network-card" key={r.buyer.link}>
+              <header>
+                <div>
+                  <small>{r.region}</small>
+                  <h3>{r.name}</h3>
+                </div>
+                <span className="tag">{translate("Pendiente de aprobación")}</span>
+              </header>
+              <p>
+                {[r.buyer.ruc && "RUC " + r.buyer.ruc, r.buyer.contact, r.buyer.email].filter(Boolean).join(" · ") ||
+                  translate("Sin datos de contacto")}
+              </p>
+              <div className="network-actions">
+                <button onClick={() => void s.resolveBuyer(r.buyer.link, true)}>{translate("Aprobar comprador")}</button>
+                <button className="secondary" onClick={() => void s.resolveBuyer(r.buyer.link, false)}>
+                  {translate("Rechazar")}
+                </button>
+              </div>
+            </article>
+          ))}
+        </div>
       </Panel>
       <Panel title={translate("Invitaciones pendientes")}>
         {!invitations.length && (

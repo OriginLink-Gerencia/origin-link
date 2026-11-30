@@ -14,7 +14,7 @@ import { Action, Header, Panel, Table } from "../components/UI";
 import {
   after,
   kg,
-  money,
+  moneyIn,
   ownLots,
   TODAY,
   visibleLots,
@@ -53,7 +53,8 @@ function specs(d: Data, l: Lot) {
     "Actividad de agua (a_w)": l.waterActivity != null ? String(l.waterActivity) : dash,
     Densidad: l.density != null ? l.density + " " + (l.densityUnit ?? "") : dash,
     "Escala del lote": l.scale || dash,
-    "Precio por kg": money(l.price),
+    "Precio por kg": moneyIn(l.price, l.currency),
+    Presentación: l.sackKg ? "Sacos de " + l.sackKg + " kg" : dash,
     Disponible: kg(l.available),
     "Compra mínima": kg(l.minimum),
     "Plazo de entrega": l.days + " días",
@@ -223,7 +224,7 @@ export function Catalog() {
               <dl className="lot-terms">
                 <div>
                   <dt>Precio por kg</dt>
-                  <dd>{money(l.price)}</dd>
+                  <dd>{moneyIn(l.price, l.currency)}</dd>
                 </div>
                 <div>
                   <dt>Disponible</dt>
@@ -354,7 +355,12 @@ export function LotDetail() {
                 onSubmit={async (e) => {
                   e.preventDefault();
                   const v = values(e.currentTarget);
-                  if (await s.buy(l.id, +v.kg, +v.price, v.due)) nav("/compras");
+                  const currency = v.currency || "PEN";
+                  if (currency === "USD" && !(+v.rate > 0)) {
+                    s.setNotice("Indica el tipo de cambio (soles por dólar) de la compra.");
+                    return;
+                  }
+                  if (await s.buy(l.id, +v.kg, +v.price, v.due, { currency, rate: currency === "USD" ? +v.rate : undefined, vat: v.vat === "on", vatPct: +v.vatPct || 18 })) nav("/compras");
                 }}
               >
                 <div className="fields">
@@ -368,7 +374,7 @@ export function LotDetail() {
                     defaultValue={l.minimum}
                   />
                   <NumberField
-                    label="Precio acordado (S/ por kg)"
+                    label={"Precio acordado (" + (l.currency === "USD" ? "US$" : "S/") + " por kg)"}
                     required
                     name="price"
 
@@ -383,6 +389,25 @@ export function LotDetail() {
                     defaultValue={after(l.days)}
                   />
                 </div>
+                <div className="fields">
+                  <label>
+                    Moneda de la operación
+                    <select name="currency" defaultValue={l.currency ?? "PEN"}>
+                      <option value="PEN">Soles (PEN)</option>
+                      <option value="USD">Dólares (USD)</option>
+                    </select>
+                  </label>
+                  <NumberField label="Tipo de cambio (S/ por US$; solo en dólares)" name="rate" min=".01" step=".0001" />
+                  <label className="check">
+                    <input type="checkbox" name="vat" /> Aplicar IGV a esta compra
+                  </label>
+                  <NumberField label="IGV (%)" name="vatPct" min="0" max="30" step=".01" defaultValue={18} />
+                </div>
+                {l.sackKg ? (
+                  <p>
+                    Presentación: sacos de {l.sackKg} kg. Para pedir sacos completos, compra múltiplos de {l.sackKg} kg.
+                  </p>
+                ) : null}
                 <p>Disponible para esta compra: {kg(l.available)}.</p>
                 <button>Confirmar compra</button>
               </form>
@@ -452,6 +477,8 @@ export function LotEditor() {
             densityUnit: v.density ? v.densityUnit : undefined,
             score: v.score ? +v.score : undefined,
             scale: v.scale || undefined,
+            sackKg: v.sackKg ? +v.sackKg : undefined,
+            currency: v.currency || "PEN",
             price: +v.price,
             available: +v.available,
             minimum: +v.minimum,
@@ -460,7 +487,7 @@ export function LotEditor() {
           };
           // Un lote ya publicado solo cambia sus condiciones de venta; el resto de la ficha queda como se registró.
           const saved: Lot = l
-            ? { ...l, price: lot.price, available: lot.available, minimum: lot.minimum, days: lot.days }
+            ? { ...l, price: lot.price, available: lot.available, minimum: lot.minimum, days: lot.days, sackKg: lot.sackKg }
             : lot;
           if (await s.saveLot(saved, manual)) nav("/lotes");
         }}
@@ -606,10 +633,20 @@ export function LotEditor() {
         </div>
         <h3>{translate("Condiciones de venta")}</h3>
         <div className="fields">
+          <label>
+            {translate("Moneda del precio")}
+            <select name="currency" defaultValue={l?.currency ?? "PEN"} disabled={Boolean(l)}>
+              <option value="PEN">{translate("Soles (PEN)")}</option>
+              <option value="USD">{translate("Dólares (USD)")}</option>
+            </select>
+          </label>
+          <NumberField label={translate("Presentación: kg por saco (ej. 46 o 69)")} name="sackKg" min={1} max={200} step={0.01} defaultValue={l?.sackKg} />
+        </div>
+        <div className="fields">
           {translate(
             (
               [
-                ["price", "Precio (S/ por kg)", 0.01, 9999, 0.01],
+                ["price", "Precio por kg", 0.01, 9999, 0.01],
                 ["available", "Disponibilidad (kg)", l ? 0 : 0.01, 999999, 0.01],
                 ["minimum", "Pedido mínimo (kg)", 0.01, 999999, 0.01],
                 ["days", "Plazo de entrega (días)", 1, 365, 1],

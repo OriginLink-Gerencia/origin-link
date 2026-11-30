@@ -14,6 +14,7 @@ import {
 import { useDemo } from "../lib/session";
 import { summary } from "../lib/plan";
 import type { RecommendationDTO } from "../lib/backend";
+import { BudgetPanel, PurchaseProposal, RoastConversion } from "../components/Reposicion";
 
 export default function Forecast() {
   const { data, plan, simulate } = useDemo();
@@ -27,14 +28,15 @@ export default function Forecast() {
   useEffect(() => {
     if (!lot) return;
     let live = true;
-    simulate(lot.days, lot.minimum)
+    simulate(lot.days, lot.minimum, lot.sackKg)
       .then((rec) => live && setScenario({ lot: lot.id, rec }))
       .catch(() => live && setScenario(null));
     return () => {
       live = false;
     };
   }, [lot, simulate]);
-  const f = summary(data, plan, lot && scenario?.lot === lot.id ? scenario.rec : plan.recommendation);
+  const rec = lot && scenario?.lot === lot.id ? scenario.rec : plan.recommendation;
+  const f = summary(data, plan, rec);
   const demand = f.demand;
   const history = f.history.slice(-4);
   const projectedValues = f.prediction.values;
@@ -132,6 +134,8 @@ export default function Forecast() {
           </p>
         </Panel>
       </div>
+      <PurchaseProposal rec={rec} />
+      <BudgetPanel rec={rec} />
       <section className="panel forecast-trend">
         <header className="trend-head">
           <div>
@@ -212,6 +216,7 @@ export default function Forecast() {
           </p>
         </details>
       </Panel>
+      <RoastConversion />
       <Panel title={translate("Simular el plazo de reposición")}>
         <p>
           {translate(" Referencia de cálculo:")}

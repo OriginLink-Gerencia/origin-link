@@ -256,3 +256,15 @@ Fuente: «Correcciones para la plataforma» (cuatro entrevistas de validación).
 | Documentos (HU-12, G3) | `POST /lotes/{id}/documentos` (multipart: `tipo` y `archivo`), `GET /lotes/{id}/documentos`, `GET /documentos/{id}/descarga`, `DELETE /documentos/{id}`. PDF, imagen, Word, Excel o CSV de hasta 5 MB; hasta 10 por organización y lote. Los documentos del proveedor los ven los tostadores que ven el lote; los del tostador son privados de ese tostador. Solo quien adjuntó puede eliminar. Se guardan en la base de datos |
 | Recepción (G1) | `RecepcionIn` suma `precio_final_kg` (si falta, es el acordado) y `motivo_variacion_precio` (obligatorio si el precio final difiere del acordado; 422 si falta). La orden conserva `precio_kg`; `RecepcionOut` devuelve `precio_acordado_kg`, `precio_final_kg`, `variacion_precio_kg` y `total_final` |
 | Recepción (G2) | `RecepcionIn` suma `puntaje_cata`, `notas_sabor`, `notas_aroma`, `humedad_pct`, `actividad_agua` y `resultados_laboratorio` (todos opcionales); `RecepcionOut` los devuelve. Los documentos de la recepción se adjuntan al lote |
+
+## Correcciones de las entrevistas (bloques 2 y 3: reposición y acceso)
+
+Migración `0003_reposicion_y_acceso`.
+
+| Tema | Regla |
+|---|---|
+| Sacos (J1) | `LoteIn`/`LoteOut` suman `peso_saco_kg` (opcional, > 0). `GET /recomendaciones?peso_saco_kg=` y `RecomendacionOut.propuesta_sacos` (`peso_saco_kg`, `sacos`, `kg_redondeados`) redondean la propuesta hacia arriba al saco completo. Sin peso de saco, no hay propuesta en sacos |
+| Presupuesto (G4) | `RecomendacionOut.presupuesto` (`PresupuestoEstimado`): importe estimado por variedad · proceso con el precio medio de las compras de los últimos 90 días; los kilos se reparten según la proporción comprada. Las compras en USD se convierten a soles con su `tipo_cambio`. Sin compras recientes, no hay presupuesto |
+| Rendimiento de tostado (J2) | `GET/PUT /configuracion` (`rendimiento_tostado`, 0.5–1, por defecto 0.80). `POST /conversiones-tostado` recibe kilos de café tostado y devuelve los kilos de verde necesarios (`tostado ÷ rendimiento`, redondeo hacia arriba a 2 decimales); `GET /conversiones-tostado` lista el historial |
+| Moneda e IGV (J3) | `LoteIn.moneda` y `CompraIn.moneda` (`PEN` o `USD`). Con `USD`, `tipo_cambio` es obligatorio (422 si falta) y manual. `igv_aplica` e `igv_porcentaje` (por defecto 18) se definen por operación. `CompraOut` devuelve `subtotal`, `igv_monto`, `total_con_igv` y `total_pen`. Las reglas fiscales finales están por validar con el contador |
+| Aprobación del comprador (A1) | Nuevo estado de vínculo `PENDIENTE`. Aceptar una invitación deja el vínculo en `PENDIENTE`: el tostador no ve lotes ni compra hasta que la cooperativa lo apruebe. `POST /vinculos/{proveedor_id}/aprobar` → `VINCULADO` y `POST /vinculos/{proveedor_id}/rechazar` → `SIN_VINCULAR` (borra el enlace); ambos 204, solo cooperativa. `GET /vinculos` lista `PENDIENTE` y `VINCULADO` con los datos del comprador. Invitar a un proveedor `PENDIENTE` → 409 |
