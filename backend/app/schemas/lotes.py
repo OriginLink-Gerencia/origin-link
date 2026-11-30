@@ -1,16 +1,14 @@
 """EP-03 Gestión colaborativa de lotes (HU-08 a HU-11)."""
 
+import re
 from datetime import datetime
 from decimal import Decimal
-
-import re
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.models.enums import EscalaLote, ProcesoCafe, TipoDocumento
 from app.schemas.comunes import Esquema, Kg, Medida, Soles
-
 
 # Catálogos para los formularios (Á3). La variedad es texto libre: la lista solo sugiere.
 VARIEDADES_PERU = [
