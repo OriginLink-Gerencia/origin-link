@@ -7,6 +7,7 @@ from app.api.routes import (
     auth,
     compras,
     consumo,
+    documentos,
     existencias,
     health,
     invitaciones,
@@ -41,6 +42,7 @@ app.include_router(invitaciones.router, prefix=settings.api_prefix)
 app.include_router(proveedores.router, prefix=settings.api_prefix)
 app.include_router(vinculos.router, prefix=settings.api_prefix)
 app.include_router(lotes.router, prefix=settings.api_prefix)
+app.include_router(documentos.router, prefix=settings.api_prefix)
 app.include_router(compras.router, prefix=settings.api_prefix)
 app.include_router(movimientos.router, prefix=settings.api_prefix)
 app.include_router(existencias.router, prefix=settings.api_prefix)

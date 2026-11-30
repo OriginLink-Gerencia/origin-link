@@ -78,7 +78,14 @@ def recibir(
         raise HTTPException(status_code=404, detail="Compra no encontrada")
     if compra.estado != EstadoCompra.PENDIENTE:
         raise HTTPException(status_code=409, detail="La compra ya fue recibida o está anulada")
-    recepcion = Recepcion(compra=compra, **datos.model_dump())
+    campos = datos.model_dump()
+    if campos["precio_final_kg"] is None:
+        campos["precio_final_kg"] = compra.precio_kg
+    elif campos["precio_final_kg"] != compra.precio_kg and not (campos["motivo_variacion_precio"] or "").strip():
+        raise HTTPException(status_code=422, detail="Indica el motivo de la variación de precio")  # G1
+    if campos["precio_final_kg"] == compra.precio_kg:
+        campos["motivo_variacion_precio"] = None
+    recepcion = Recepcion(compra=compra, **campos)
     db.add(recepcion)
     db.flush()
     db.add(

@@ -1,11 +1,12 @@
 """EP-04 Compras y recepciones (HU-13 a HU-15) · EP-05 Inventario (HU-16 a HU-18)."""
 
 import datetime as dt
+from decimal import Decimal
 
 from pydantic import BaseModel, Field, model_validator
 
 from app.models.enums import EstadoCompra, TipoMovimiento
-from app.schemas.comunes import Esquema, Kg, KgConSigno, Soles
+from app.schemas.comunes import Esquema, Kg, KgConSigno, Medida, Soles
 
 
 class CompraIn(BaseModel):
@@ -27,6 +28,16 @@ class RecepcionIn(BaseModel):
     fecha_recepcion: dt.date
     cantidad_recibida_kg: Kg = Field(gt=0)  # una recepción sin nada recibido no genera entrada de inventario
     observaciones: str | None = None
+    # G1: precio final (si no se indica, es el acordado) y motivo cuando cambia
+    precio_final_kg: Soles | None = None
+    motivo_variacion_precio: str | None = Field(default=None, max_length=200)
+    # G2: evaluación de calidad al recibir
+    puntaje_cata: Decimal | None = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
+    notas_sabor: str | None = None
+    notas_aroma: str | None = None
+    humedad_pct: Decimal | None = Field(default=None, ge=0, le=100, max_digits=5, decimal_places=2)
+    actividad_agua: Decimal | None = Field(default=None, ge=0, le=1, max_digits=4, decimal_places=3)
+    resultados_laboratorio: str | None = None
 
 
 class RecepcionOut(Esquema):
@@ -35,6 +46,17 @@ class RecepcionOut(Esquema):
     cantidad_recibida_kg: Kg
     diferencia_kg: KgConSigno  # recibida - acordada (negativo = faltante)
     observaciones: str | None
+    precio_acordado_kg: Soles
+    precio_final_kg: Soles
+    variacion_precio_kg: KgConSigno  # final - acordado (negativo = más barato)
+    motivo_variacion_precio: str | None
+    total_final: Soles  # recibido × precio final
+    puntaje_cata: Medida | None = None
+    notas_sabor: str | None = None
+    notas_aroma: str | None = None
+    humedad_pct: Medida | None = None
+    actividad_agua: Medida | None = None
+    resultados_laboratorio: str | None = None
 
 
 class CompraOut(Esquema):

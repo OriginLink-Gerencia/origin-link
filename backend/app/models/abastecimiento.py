@@ -68,6 +68,17 @@ class Recepcion(Base):
     observaciones: Mapped[str | None] = mapped_column(Text)
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
+    # G1: el precio acordado queda en la compra; aquí el precio final y, si cambió, el motivo
+    precio_final_kg: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    motivo_variacion_precio: Mapped[str | None] = mapped_column(String(200))
+    # G2: evaluación de calidad del tostador al recibir el lote
+    puntaje_cata: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    notas_sabor: Mapped[str | None] = mapped_column(Text)
+    notas_aroma: Mapped[str | None] = mapped_column(Text)
+    humedad_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    actividad_agua: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
+    resultados_laboratorio: Mapped[str | None] = mapped_column(Text)
+
     compra: Mapped[Compra] = relationship(back_populates="recepcion")
 
 
