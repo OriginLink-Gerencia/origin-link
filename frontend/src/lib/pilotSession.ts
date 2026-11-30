@@ -5,6 +5,7 @@ import { ApiError, request, token } from "./http";
 import {
   movementCodes,
   processCodes,
+  scaleCodes,
   toLot,
   toMovement,
   toOrder,
@@ -23,6 +24,16 @@ import { emptyPlan, type Plan } from "./plan";
 
 type UserDTO = { id: number; nombre: string; email: string; organizacion: { id: number; tipo: "TOSTADOR" | "PROVEEDOR"; nombre: string; region: string | null } };
 type Token = { access_token: string };
+export type ReceptionExtra = {
+  finalPrice?: number;
+  priceReason?: string;
+  score?: number;
+  flavor?: string;
+  aroma?: string;
+  moisture?: number;
+  waterActivity?: number;
+  lab?: string;
+};
 type Link = { tostador_id: number; tostador: string; vinculado_desde: string };
 
 export type Relation = { id: number; name: string; region: string; entry: Supplier };
@@ -202,9 +213,25 @@ export function usePilot(nav: NavigateFunction) {
         }),
       "Compra registrada. Cuando llegue el café, registra la recepción.",
     );
-  const receive = (order: number, kg: number, note: string) =>
+  const receive = (order: number, kg: number, note: string, extra: ReceptionExtra = {}) =>
     run(
-      () => request("/compras/" + order + "/recepcion", { method: "POST", body: { fecha_recepcion: today(), cantidad_recibida_kg: kg, observaciones: note.trim() || null } }),
+      () =>
+        request("/compras/" + order + "/recepcion", {
+          method: "POST",
+          body: {
+            fecha_recepcion: today(),
+            cantidad_recibida_kg: kg,
+            observaciones: note.trim() || null,
+            precio_final_kg: extra.finalPrice ?? null,
+            motivo_variacion_precio: extra.priceReason?.trim() || null,
+            puntaje_cata: extra.score ?? null,
+            notas_sabor: extra.flavor?.trim() || null,
+            notas_aroma: extra.aroma?.trim() || null,
+            humedad_pct: extra.moisture ?? null,
+            actividad_agua: extra.waterActivity ?? null,
+            resultados_laboratorio: extra.lab?.trim() || null,
+          },
+        }),
       "Recepción guardada. Los kilos recibidos ya están en inventario.",
     );
   const addMovement = (lot: number, kind: keyof typeof movementCodes, kg: number, note: string) =>
@@ -228,10 +255,19 @@ export function usePilot(nav: NavigateFunction) {
           body: {
             proveedor_id: manual ? lot.supplier : null,
             codigo: lot.code,
+            codigo_proveedor: lot.providerCode || null,
             region: lot.region,
+            zona: lot.zone || null,
             finca: lot.farm || null,
             variedad: lot.variety,
             proceso: processCodes[lot.process] ?? "OTRO",
+            proceso_detalle: lot.processDetail || null,
+            humedad_pct: lot.moisture ?? null,
+            actividad_agua: lot.waterActivity ?? null,
+            densidad: lot.density ?? null,
+            densidad_unidad: lot.density ? lot.densityUnit || "g/L" : null,
+            puntaje_cata: lot.score ?? null,
+            escala: lot.scale ? scaleCodes[lot.scale] : null,
             cosecha: String(lot.harvest),
             altitud_msnm: lot.altitude || null,
             caracteristicas: lot.notes || null,

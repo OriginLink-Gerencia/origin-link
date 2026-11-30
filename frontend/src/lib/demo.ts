@@ -32,13 +32,34 @@ export type Lot = {
   region?: string;
   updated?: string;
   documents?: { id: string; name: string }[];
+  providerCode?: string; // Á1: código del proveedor con país, ej. PE-MC
+  zone?: string; // Á2
+  processDetail?: string; // Á3
+  moisture?: number; // Á4: humedad (%)
+  waterActivity?: number;
+  density?: number;
+  densityUnit?: string;
+  score?: number; // puntaje de cata declarado
+  scale?: string; // Á5
   price: number;
   available: number;
   minimum: number;
   days: number;
   notes: string;
 };
-export type Receipt = { date: string; kg: number; note: string };
+export type Receipt = {
+  date: string;
+  kg: number;
+  note: string;
+  finalPrice?: number; // G1
+  priceReason?: string;
+  score?: number; // G2
+  flavor?: string;
+  aroma?: string;
+  moisture?: number;
+  waterActivity?: number;
+  lab?: string;
+};
 export type Order = {
   id: number;
   lot: number;

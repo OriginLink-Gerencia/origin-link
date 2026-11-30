@@ -243,3 +243,16 @@ Reglas que el código aplica y que el contrato no detallaba. No cambian ninguna 
 | `GET /recomendaciones` | `plazo_entrega_dias` (0–180) y `cantidad_minima_kg` (≥ 0) calculan la recomendación con las condiciones de otro lote sin guardar nada. La respuesta incluye `dias_cobertura_actual` |
 | Historial semanal | Consumo importado + movimientos de consumo, por semana (lunes). Las semanas sin dato valen 0 y **la semana en curso se excluye** por estar incompleta. El pronóstico empieza el lunes siguiente a la última semana completa |
 | Método de pronóstico | Usa la TCN global si existe `ml/models/tcn_global.pt` (ruta configurable con `MODEL_PATH`, carpeta del código con `ML_PATH`), están instalados `torch`, `numpy` y `pandas` y el historial alcanza el mínimo del modelo. Si no, promedio móvil de 4 semanas y `motivo_metodo` dice por qué |
+
+## Correcciones de las entrevistas (bloque 1: lote y recepción)
+
+Fuente: «Correcciones para la plataforma» (cuatro entrevistas de validación). Migración `0002_correcciones_entrevistas`.
+
+| Tema | Regla |
+|---|---|
+| Ficha del lote (Á1 a Á5) | `LoteIn` y `LoteOut` suman `codigo_proveedor` (país y siglas, ej. `PE-MC`; se guarda en mayúsculas), `zona`, `proceso_detalle` (obligatorio con `proceso: "OTRO"`, útil para métodos combinados), `humedad_pct` (0–100), `actividad_agua` (0–1), `densidad` con `densidad_unidad` (`g/L` o `kg/m3`; la unidad es obligatoria si hay densidad), `puntaje_cata` (0–100) y `escala` (`NANOLOTE`, `LOTE_GRANDE`, `LOTE_MASIVO`, indicada a mano: los límites en kg se acuerdan con los proveedores antes de automatizarla). Todos son opcionales. `proceso` admite además `FERM_PROLONGADA` |
+| `GET /lotes?q=` | Busca por código del lote, código del proveedor, finca, zona, región o nombre del proveedor |
+| `GET /lotes/catalogos` | Variedades sugeridas (texto libre: la lista no restringe), procesos, escalas, tipos de documento y unidades de densidad |
+| Documentos (HU-12, G3) | `POST /lotes/{id}/documentos` (multipart: `tipo` y `archivo`), `GET /lotes/{id}/documentos`, `GET /documentos/{id}/descarga`, `DELETE /documentos/{id}`. PDF, imagen, Word, Excel o CSV de hasta 5 MB; hasta 10 por organización y lote. Los documentos del proveedor los ven los tostadores que ven el lote; los del tostador son privados de ese tostador. Solo quien adjuntó puede eliminar. Se guardan en la base de datos |
+| Recepción (G1) | `RecepcionIn` suma `precio_final_kg` (si falta, es el acordado) y `motivo_variacion_precio` (obligatorio si el precio final difiere del acordado; 422 si falta). La orden conserva `precio_kg`; `RecepcionOut` devuelve `precio_acordado_kg`, `precio_final_kg`, `variacion_precio_kg` y `total_final` |
+| Recepción (G2) | `RecepcionIn` suma `puntaje_cata`, `notas_sabor`, `notas_aroma`, `humedad_pct`, `actividad_agua` y `resultados_laboratorio` (todos opcionales); `RecepcionOut` los devuelve. Los documentos de la recepción se adjuntan al lote |

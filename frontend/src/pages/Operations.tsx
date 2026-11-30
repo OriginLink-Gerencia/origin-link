@@ -124,6 +124,10 @@ export function Orders() {
               {o.receipts.map((r, i) => (
                 <p key={i}>
                   Recepción {i + 1} · {dateLabel(r.date)} · {kg(r.kg)}
+                  {r.finalPrice != null && r.finalPrice !== o.price
+                    ? " · Precio final " + money(r.finalPrice) + " (" + (r.priceReason ?? "") + ")"
+                    : ""}
+                  {r.score != null ? " · Cata " + r.score : ""}
                   {r.note ? " · " + r.note : ""}
                 </p>
               ))}
@@ -139,7 +143,21 @@ export function Orders() {
                         s.setNotice("Indica el motivo de la diferencia de peso.");
                         return;
                       }
-                      void s.receive(o.id, +v.amount, v.note);
+                      const finalPrice = +v.finalPrice;
+                      if (finalPrice !== o.price && !v.priceReason.trim()) {
+                        s.setNotice("Indica el motivo de la variación de precio.");
+                        return;
+                      }
+                      void s.receive(o.id, +v.amount, v.note, {
+                        finalPrice,
+                        priceReason: v.priceReason,
+                        score: v.score ? +v.score : undefined,
+                        flavor: v.flavor,
+                        aroma: v.aroma,
+                        moisture: v.moisture ? +v.moisture : undefined,
+                        waterActivity: v.waterActivity ? +v.waterActivity : undefined,
+                        lab: v.lab,
+                      });
                     }}
                   >
                     <div className="fields">
@@ -160,6 +178,50 @@ export function Orders() {
                         />
                       </label>
                     </div>
+                    <p>
+                      Precio acordado en la orden: {money(o.price)} por kg. Si el café recibido
+                      difiere de lo acordado, ajusta el precio final y explica el motivo; la orden
+                      conserva sus valores originales.
+                    </p>
+                    <div className="fields">
+                      <NumberField
+                        label="Precio final (S/ por kg)"
+                        name="finalPrice"
+                        required
+                        step=".01"
+                        min="0"
+                        defaultValue={o.price}
+                      />
+                      <label>
+                        Motivo de la variación de precio
+                        <input
+                          name="priceReason"
+                          maxLength={200}
+                          placeholder="Puntaje o características distintas a lo acordado…"
+                        />
+                      </label>
+                    </div>
+                    <details>
+                      <summary>Evaluación de calidad al recibir (opcional)</summary>
+                      <div className="fields">
+                        <NumberField label="Puntaje de cata (0 a 100)" name="score" min="0" max="100" step=".25" />
+                        <NumberField label="Humedad (%)" name="moisture" min="0" max="100" step=".1" />
+                        <NumberField label="Actividad de agua (a_w)" name="waterActivity" min="0" max="1" step=".001" />
+                        <label>
+                          Notas de sabor
+                          <input name="flavor" />
+                        </label>
+                        <label>
+                          Notas de aroma
+                          <input name="aroma" />
+                        </label>
+                        <label>
+                          Resultados de control o laboratorio
+                          <input name="lab" />
+                        </label>
+                      </div>
+                      <p>Los documentos de la recepción (guías de transporte, análisis) se adjuntan en la ficha del lote.</p>
+                    </details>
                     <button>Confirmar recepción</button>
                   </form>
                 </details>
