@@ -77,6 +77,8 @@ def invitar(
     proveedor = _del_tostador(db, usuario, proveedor_id)
     if proveedor.estado_vinculo == EstadoVinculo.VINCULADO:
         raise HTTPException(status_code=409, detail="El proveedor ya está vinculado")
+    if proveedor.estado_vinculo == EstadoVinculo.PENDIENTE:
+        raise HTTPException(status_code=409, detail="El proveedor ya aceptó: falta que apruebe tu solicitud")
     ahora = datetime.now(UTC)
     # Una sola invitación vigente por proveedor: al generar otra, las anteriores sin usar vencen.
     for previa in proveedor.invitaciones:

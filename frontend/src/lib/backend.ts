@@ -1,15 +1,20 @@
 // Respuestas de la API (backend/app/schemas) y su conversión a los tipos que usa la interfaz (lib/demo.ts).
 import type { Lot, Movement, Order, Supplier, Week } from "./demo";
 
-export type Process = "LAVADO" | "HONEY" | "NATURAL" | "ANAEROBICO" | "OTRO";
+export type Process = "LAVADO" | "HONEY" | "NATURAL" | "ANAEROBICO" | "FERM_PROLONGADA" | "OTRO";
 export const processLabels: Record<Process, string> = {
   LAVADO: "Lavado",
   HONEY: "Honey",
   NATURAL: "Natural",
   ANAEROBICO: "Anaeróbico",
+  FERM_PROLONGADA: "Fermentación prolongada",
   OTRO: "Otro",
 };
 export const processCodes = Object.fromEntries(Object.entries(processLabels).map(([k, v]) => [v, k])) as Record<string, Process>;
+
+export type Scale = "NANOLOTE" | "LOTE_GRANDE" | "LOTE_MASIVO";
+export const scaleLabels: Record<Scale, string> = { NANOLOTE: "Nanolote", LOTE_GRANDE: "Lote grande", LOTE_MASIVO: "Lote masivo" };
+export const scaleCodes = Object.fromEntries(Object.entries(scaleLabels).map(([k, v]) => [v, k])) as Record<string, Scale>;
 
 export type SupplierDTO = {
   id: number;
@@ -18,7 +23,7 @@ export type SupplierDTO = {
   contacto_nombre: string | null;
   contacto_telefono: string | null;
   contacto_email: string | null;
-  estado_vinculo: "SIN_VINCULAR" | "INVITADO" | "VINCULADO";
+  estado_vinculo: "SIN_VINCULAR" | "INVITADO" | "PENDIENTE" | "VINCULADO";
   invitacion_vigente: { token: string; expira_en: string } | null;
 };
 export type LotDTO = {
@@ -27,13 +32,24 @@ export type LotDTO = {
   proveedor_nombre: string;
   registrado_por_tostador: boolean;
   codigo: string;
+  codigo_proveedor?: string | null;
   region: string;
+  zona?: string | null;
   finca: string | null;
   variedad: string;
   proceso: Process;
+  proceso_detalle?: string | null;
   cosecha: string;
   altitud_msnm: number | null;
   caracteristicas: string | null;
+  humedad_pct?: number | null;
+  actividad_agua?: number | null;
+  densidad?: number | null;
+  densidad_unidad?: string | null;
+  puntaje_cata?: number | null;
+  escala?: Scale | null;
+  peso_saco_kg?: number | null;
+  moneda?: string;
   cantidad_disponible_kg: number;
   precio_kg: number;
   cantidad_minima_kg: number;
@@ -45,10 +61,29 @@ export type PurchaseDTO = {
   lote_id: number;
   cantidad_kg: number;
   precio_kg: number;
+  moneda?: string;
+  tipo_cambio?: number;
+  igv_aplica?: boolean;
+  igv_porcentaje?: number;
+  igv_monto?: number;
+  total_con_igv?: number;
+  total_pen?: number;
   fecha_compra: string;
   fecha_entrega_acordada: string;
   estado: "PENDIENTE" | "RECIBIDA" | "ANULADA";
-  recepcion: { fecha_recepcion: string; cantidad_recibida_kg: number; observaciones: string | null } | null;
+  recepcion: {
+    fecha_recepcion: string;
+    cantidad_recibida_kg: number;
+    observaciones: string | null;
+    precio_final_kg?: number;
+    motivo_variacion_precio?: string | null;
+    puntaje_cata?: number | null;
+    notas_sabor?: string | null;
+    notas_aroma?: string | null;
+    humedad_pct?: number | null;
+    actividad_agua?: number | null;
+    resultados_laboratorio?: string | null;
+  } | null;
   advertencia: string | null;
 };
 export type MovementDTO = {
@@ -90,6 +125,22 @@ export type RecommendationDTO = {
     metodo_pronostico: "TCN" | "PROMEDIO_MOVIL";
   };
   explicacion: string;
+  propuesta_sacos?: {
+    faltante_kg: number;
+    peso_saco_kg: number;
+    sacos: number;
+    kg_a_comprar: number;
+    excedente_kg: number;
+  } | null;
+  presupuesto?: {
+    estimado: boolean;
+    moneda: string;
+    periodo_desde: string | null;
+    periodo_hasta: string | null;
+    total: number;
+    por_tipo: { tipo_grano: string; kg: number; precio_promedio_kg: number; importe: number }[];
+    nota: string;
+  } | null;
 };
 export type AlertDTO = {
   tipo: "STOCK_BAJO" | "COMPRA_PROXIMA";
@@ -104,6 +155,7 @@ export const toSupplier = (p: SupplierDTO): Supplier => ({
   region: p.region ?? "",
   linked: p.estado_vinculo === "VINCULADO",
   invited: p.estado_vinculo === "INVITADO",
+  pending: p.estado_vinculo === "PENDIENTE",
   email: p.contacto_email ?? undefined,
   contact: p.contacto_nombre ?? undefined,
   phone: p.contacto_telefono ?? undefined,
@@ -117,6 +169,17 @@ export const toLot = (l: LotDTO, own: number): Lot => ({
   supplier: l.proveedor_id ?? own,
   owner: l.registrado_por_tostador ? own : undefined,
   code: l.codigo,
+  providerCode: l.codigo_proveedor ?? undefined,
+  zone: l.zona ?? undefined,
+  processDetail: l.proceso_detalle ?? undefined,
+  moisture: l.humedad_pct ?? undefined,
+  waterActivity: l.actividad_agua ?? undefined,
+  density: l.densidad ?? undefined,
+  densityUnit: l.densidad_unidad ?? undefined,
+  score: l.puntaje_cata ?? undefined,
+  scale: l.escala ? scaleLabels[l.escala] : undefined,
+  sackKg: l.peso_saco_kg ?? undefined,
+  currency: l.moneda ?? "PEN",
   region: l.region,
   farm: l.finca ?? "",
   variety: l.variedad,
@@ -139,9 +202,30 @@ export const toOrder = (c: PurchaseDTO): Order => ({
   date: c.fecha_compra,
   due: c.fecha_entrega_acordada,
   receipts: c.recepcion
-    ? [{ date: c.recepcion.fecha_recepcion, kg: c.recepcion.cantidad_recibida_kg, note: c.recepcion.observaciones ?? "" }]
+    ? [
+        {
+          date: c.recepcion.fecha_recepcion,
+          kg: c.recepcion.cantidad_recibida_kg,
+          note: c.recepcion.observaciones ?? "",
+          finalPrice: c.recepcion.precio_final_kg ?? c.precio_kg,
+          priceReason: c.recepcion.motivo_variacion_precio ?? undefined,
+          score: c.recepcion.puntaje_cata ?? undefined,
+          flavor: c.recepcion.notas_sabor ?? undefined,
+          aroma: c.recepcion.notas_aroma ?? undefined,
+          moisture: c.recepcion.humedad_pct ?? undefined,
+          waterActivity: c.recepcion.actividad_agua ?? undefined,
+          lab: c.recepcion.resultados_laboratorio ?? undefined,
+        },
+      ]
     : [],
   closed: c.estado !== "PENDIENTE",
+  currency: c.moneda ?? "PEN",
+  rate: c.tipo_cambio ?? 1,
+  vatApplies: c.igv_aplica ?? false,
+  vatPct: c.igv_porcentaje ?? 18,
+  vat: c.igv_monto ?? 0,
+  totalWithVat: c.total_con_igv ?? c.cantidad_kg * c.precio_kg,
+  totalPen: c.total_pen ?? c.cantidad_kg * c.precio_kg,
 });
 
 export const toReceivedOrder = (p: ReceivedOrderDTO): Order => ({

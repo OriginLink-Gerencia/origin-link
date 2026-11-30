@@ -17,12 +17,22 @@ from sqlalchemy.orm import Session
 
 from app.models.abastecimiento import Compra
 from app.models.enums import EstadoCompra
-from app.schemas.pronostico import AlertaOut, FactoresRecomendacion, RecomendacionOut
+from app.schemas.pronostico import (
+    AlertaOut,
+    FactoresRecomendacion,
+    ImportePorGrano,
+    PresupuestoEstimado,
+    PropuestaSacos,
+    RecomendacionOut,
+)
 from app.services.inventario import existencias_por_lote
 from app.services.pronostico import Resultado, calcular
 
 PLAZO_POR_DEFECTO = 7
 DIAS_AVISO_COMPRA = 7  # COMPRA_PROXIMA: la fecha límite está a una semana o menos
+
+
+PERIODO_PRECIOS_DIAS = 90  # G4: compras de los últimos 90 días
 
 
 @dataclass
@@ -34,6 +44,7 @@ class Calculo:
     semanas_cobertura: int
     dias_alcanza: float  # días que cubren las existencias (inf si no hay consumo)
     consumo_semanal: float  # promedio semanal pronosticado
+    peso_saco: Decimal | None = None  # J1: presentación del lote de referencia
 
 
 def _tasa_diaria(semanal: list[float], dia: int) -> float:
@@ -58,7 +69,7 @@ def dias_que_alcanza(existencias: float, semanal: list[float]) -> float:
         dias += dias_en_semana
 
 
-def _datos_de_compra(db: Session, tostador_id: int) -> tuple[int, Decimal]:
+def _datos_de_compra(db: Session, tostador_id: int) -> tuple[int, Decimal, Decimal | None]:
     ultima = db.scalars(
         select(Compra)
         .where(Compra.tostador_id == tostador_id, Compra.estado != EstadoCompra.ANULADA)
@@ -66,21 +77,28 @@ def _datos_de_compra(db: Session, tostador_id: int) -> tuple[int, Decimal]:
         .limit(1)
     ).first()
     if ultima is None:
-        return PLAZO_POR_DEFECTO, Decimal(0)
-    return ultima.lote.plazo_entrega_dias, Decimal(ultima.lote.cantidad_minima_kg)
+        return PLAZO_POR_DEFECTO, Decimal(0), None
+    lote = ultima.lote
+    return lote.plazo_entrega_dias, Decimal(lote.cantidad_minima_kg), lote.peso_saco_kg
 
 
 def calcular_situacion(
-    db: Session, usuario, hoy: dt.date, plazo_simulado: int | None = None, minimo_simulado: Decimal | None = None
+    db: Session,
+    usuario,
+    hoy: dt.date,
+    plazo_simulado: int | None = None,
+    minimo_simulado: Decimal | None = None,
+    saco_simulado: Decimal | None = None,
 ) -> Calculo:
     """Reúne pronóstico, existencias y datos de compra. Lanza `HistorialInsuficiente` si no se puede pronosticar."""
     org = usuario.organizacion
     pronostico = calcular(db, org.id, hoy)
     existencias = sum(existencias_por_lote(db, org.id).values(), Decimal(0))
-    plazo, minimo = _datos_de_compra(db, org.id)
+    plazo, minimo, peso_saco = _datos_de_compra(db, org.id)
     # Con las condiciones de otro lote (plazo y mínimo) se simula la compra sin tocar nada.
     plazo = plazo if plazo_simulado is None else plazo_simulado
     minimo = minimo if minimo_simulado is None else minimo_simulado
+    peso_saco = peso_saco if saco_simulado is None else saco_simulado
     semanal = [float(p.kg) for p in pronostico.pronostico]
     return Calculo(
         pronostico=pronostico,
@@ -90,6 +108,7 @@ def calcular_situacion(
         semanas_cobertura=org.semanas_cobertura,
         dias_alcanza=dias_que_alcanza(float(max(existencias, Decimal(0))), semanal),
         consumo_semanal=sum(semanal) / len(semanal),
+        peso_saco=peso_saco,
     )
 
 
@@ -103,7 +122,64 @@ def _semanas(c: Calculo) -> float:
     return 0.0 if c.consumo_semanal <= 0 else float(c.existencias) / c.consumo_semanal
 
 
-def recomendar(c: Calculo, hoy: dt.date) -> RecomendacionOut:
+def propuesta_en_sacos(faltante: Decimal, minimo: Decimal, peso_saco: Decimal | None) -> PropuestaSacos | None:
+    """J1: sacos enteros que cubren lo que falta y el pedido mínimo del proveedor.
+
+    Si faltan 15 kg y el proveedor vende sacos de 46 kg: 1 saco de 46 kg y 31 kg adicionales.
+    """
+    if peso_saco is None or peso_saco <= 0 or faltante <= 0:
+        return None
+    por_comprar = max(faltante, minimo)
+    sacos = math.ceil(por_comprar / peso_saco)
+    kg = (peso_saco * sacos).quantize(Decimal("0.01"))
+    return PropuestaSacos(
+        faltante_kg=faltante, peso_saco_kg=peso_saco, sacos=sacos, kg_a_comprar=kg, excedente_kg=kg - faltante
+    )
+
+
+def presupuesto_estimado(db: Session, tostador_id: int, kg: Decimal, hoy: dt.date) -> PresupuestoEstimado | None:
+    """G4: reparte los kg entre los tipos de grano comprados en los últimos 90 días, en proporción a lo comprado,
+    y los valora con su precio promedio ponderado (en soles). Sin compras recientes no hay con qué estimar."""
+    desde = hoy - dt.timedelta(days=PERIODO_PRECIOS_DIAS)
+    compras = db.scalars(
+        select(Compra).where(
+            Compra.tostador_id == tostador_id, Compra.estado != EstadoCompra.ANULADA, Compra.fecha_compra >= desde
+        )
+    ).all()
+    if not compras or kg <= 0:
+        return None
+    por_grano: dict[str, list[Decimal]] = {}  # tipo -> [kg comprados, soles gastados]
+    for compra in compras:
+        lote = compra.lote
+        tipo = f"{lote.variedad} · {lote.proceso.value.replace('_', ' ').capitalize()}"
+        acumulado = por_grano.setdefault(tipo, [Decimal(0), Decimal(0)])
+        acumulado[0] += compra.cantidad_kg
+        acumulado[1] += compra.cantidad_kg * compra.precio_kg * compra.tipo_cambio  # a soles
+    comprado = sum(v[0] for v in por_grano.values())
+    centimos = Decimal("0.01")
+    filas = []
+    for tipo, (kg_tipo, soles) in sorted(por_grano.items()):
+        kg_asignado = (kg * kg_tipo / comprado).quantize(centimos, ROUND_HALF_UP)
+        precio = (soles / kg_tipo).quantize(centimos, ROUND_HALF_UP)
+        filas.append(
+            ImportePorGrano(
+                tipo_grano=tipo, kg=kg_asignado, precio_promedio_kg=precio, importe=(kg_asignado * precio).quantize(centimos)
+            )
+        )
+    return PresupuestoEstimado(
+        periodo_desde=desde,
+        periodo_hasta=hoy,
+        total=sum((f.importe for f in filas), Decimal(0)),
+        por_tipo=filas,
+        nota=(
+            "Importe estimado con el precio promedio de tus compras de los últimos "
+            f"{PERIODO_PRECIOS_DIAS} días (en soles; las compras en dólares se convierten con su tipo de cambio). "
+            "El precio real puede variar."
+        ),
+    )
+
+
+def recomendar(c: Calculo, hoy: dt.date, db: Session | None = None, tostador_id: int | None = None) -> RecomendacionOut:
     semanal = [float(p.kg) for p in c.pronostico.pronostico]
     horizonte_dias = c.plazo + c.semanas_cobertura * 7
     necesario = Decimal(str(consumo_en(semanal, horizonte_dias))) - c.existencias
@@ -132,6 +208,12 @@ def recomendar(c: Calculo, hoy: dt.date) -> RecomendacionOut:
                 else "."
             )
         )
+    faltante = necesario.to_integral_value(rounding=ROUND_CEILING) if necesario > 0 else Decimal(0)
+    propuesta = propuesta_en_sacos(faltante, c.minimo, c.peso_saco)
+    kg_presupuesto = propuesta.kg_a_comprar if propuesta else cantidad
+    presupuesto = (
+        presupuesto_estimado(db, tostador_id, kg_presupuesto, hoy) if db is not None and tostador_id else None
+    )
     return RecomendacionOut(
         fecha_limite_compra=fecha,
         cantidad_sugerida_kg=cantidad,
@@ -146,6 +228,8 @@ def recomendar(c: Calculo, hoy: dt.date) -> RecomendacionOut:
             metodo_pronostico=c.pronostico.metodo,
         ),
         explicacion=explicacion,
+        propuesta_sacos=propuesta,
+        presupuesto=presupuesto,
     )
 
 

@@ -7,10 +7,18 @@ from sqlalchemy.orm import Session
 from app.api.deps import get_usuario_actual
 from app.db.session import get_db
 from app.models.enums import EstadoVinculo, ProcesoCafe, TipoOrganizacion
-from app.models.identidad import Usuario
+from app.models.identidad import Organizacion, Usuario
 from app.models.lotes import Lote
 from app.models.proveedores import Proveedor
-from app.schemas.lotes import DisponibilidadUpdate, LoteIn, LoteOut
+from app.models.enums import EscalaLote, TipoDocumento
+from app.schemas.lotes import (
+    UNIDADES_DENSIDAD,
+    VARIEDADES_PERU,
+    CatalogosLoteOut,
+    DisponibilidadUpdate,
+    LoteIn,
+    LoteOut,
+)
 from app.services.lotes import fichas_de_cooperativas, lote_a_out, lotes_visibles
 
 router = APIRouter(prefix="/lotes", tags=["lotes"])
@@ -60,8 +68,21 @@ def _lote_manual(datos: LoteIn, usuario: Usuario, db: Session) -> Lote:
     return Lote(proveedor_id=ficha.id, **datos.model_dump(exclude={"proveedor_id"}))
 
 
+@router.get("/catalogos", response_model=CatalogosLoteOut)
+def catalogos(usuario: Usuario = Depends(get_usuario_actual)) -> CatalogosLoteOut:
+    """Á3 y Á5: opciones de los formularios de lote."""
+    return CatalogosLoteOut(
+        variedades=VARIEDADES_PERU,
+        procesos=list(ProcesoCafe),
+        escalas=list(EscalaLote),
+        tipos_documento=list(TipoDocumento),
+        unidades_densidad=list(UNIDADES_DENSIDAD),
+    )
+
+
 @router.get("", response_model=list[LoteOut])
 def listar(
+    q: str | None = None,
     proveedor_id: int | None = None,
     proceso: ProcesoCafe | None = None,
     disponibles: bool = False,
@@ -81,6 +102,19 @@ def listar(
         if ficha.organizacion_proveedora_id is not None:
             condiciones.append(Lote.organizacion_proveedora_id == ficha.organizacion_proveedora_id)
         consulta = consulta.where(or_(*condiciones))
+    if q and q.strip():  # Á1: búsqueda por código del proveedor, del lote, finca, zona o nombre
+        patron = f"%{q.strip()}%"
+        consulta = consulta.where(
+            or_(
+                Lote.codigo.ilike(patron),
+                Lote.codigo_proveedor.ilike(patron),
+                Lote.finca.ilike(patron),
+                Lote.zona.ilike(patron),
+                Lote.region.ilike(patron),
+                Lote.proveedor.has(Proveedor.nombre.ilike(patron)),
+                Lote.organizacion_proveedora.has(Organizacion.nombre.ilike(patron)),
+            )
+        )
     if proceso is not None:
         consulta = consulta.where(Lote.proceso == proceso)
     if disponibles:

@@ -5,6 +5,7 @@ import { ApiError, request, token } from "./http";
 import {
   movementCodes,
   processCodes,
+  scaleCodes,
   toLot,
   toMovement,
   toOrder,
@@ -23,9 +24,31 @@ import { emptyPlan, type Plan } from "./plan";
 
 type UserDTO = { id: number; nombre: string; email: string; organizacion: { id: number; tipo: "TOSTADOR" | "PROVEEDOR"; nombre: string; region: string | null } };
 type Token = { access_token: string };
-type Link = { tostador_id: number; tostador: string; vinculado_desde: string };
+export type PurchaseExtra = { currency?: string; rate?: number; vat?: boolean; vatPct?: number };
+export type ReceptionExtra = {
+  finalPrice?: number;
+  priceReason?: string;
+  score?: number;
+  flavor?: string;
+  aroma?: string;
+  moisture?: number;
+  waterActivity?: number;
+  lab?: string;
+};
+type Link = {
+  proveedor_id: number;
+  tostador_id: number;
+  tostador: string;
+  tostador_ruc: string | null;
+  tostador_region: string | null;
+  tostador_contacto: string | null;
+  tostador_email: string | null;
+  estado: "PENDIENTE" | "VINCULADO";
+  vinculado_desde: string;
+};
 
-export type Relation = { id: number; name: string; region: string; entry: Supplier };
+export type Buyer = { link: number; ruc: string; contact: string; email: string };
+export type Relation = { id: number; name: string; region: string; entry: Supplier; buyer: Buyer };
 export const DEMO_EMAILS = { tostadora: "demo@originlink.pe", cooperativa: "coop@originlink.pe" };
 export const DEMO_PASSWORD = "OriginLink2026!";
 
@@ -75,8 +98,9 @@ async function loadCooperative(own: number): Promise<{ data: Data; relations: Re
   const relations = links.map((l) => ({
     id: l.tostador_id,
     name: l.tostador,
-    region: "",
-    entry: { id: own, name: l.tostador, region: "", linked: true, invited: false } as Supplier,
+    region: l.tostador_region ?? "",
+    entry: { id: own, name: l.tostador, region: l.tostador_region ?? "", linked: l.estado === "VINCULADO", invited: false, pending: l.estado === "PENDIENTE" } as Supplier,
+    buyer: { link: l.proveedor_id, ruc: l.tostador_ruc ?? "", contact: l.tostador_contacto ?? "", email: l.tostador_email ?? "" },
   }));
   return {
     data: { ...emptyData, lots: lots.map((l) => toLot(l, own)), orders: orders.map(toReceivedOrder), suppliers: relations.slice(0, 1).map((r) => r.entry) },
@@ -193,18 +217,44 @@ export function usePilot(nav: NavigateFunction) {
     );
   const invite = (id: number) =>
     run(() => request("/proveedores/" + id + "/invitaciones", { method: "POST" }), "Invitación creada. Comparte el enlace con el proveedor.");
-  const buy = (lot: number, kg: number, price: number, due: string) =>
+  const buy = (lot: number, kg: number, price: number, due: string, extra: PurchaseExtra = {}) =>
     run(
       () =>
         request("/compras", {
           method: "POST",
-          body: { lote_id: lot, cantidad_kg: kg, precio_kg: price, fecha_compra: today(), fecha_entrega_acordada: due },
+          body: {
+            lote_id: lot,
+            cantidad_kg: kg,
+            precio_kg: price,
+            fecha_compra: today(),
+            fecha_entrega_acordada: due,
+            moneda: extra.currency ?? null,
+            tipo_cambio: extra.rate ?? null,
+            igv_aplica: extra.vat ?? false,
+            igv_porcentaje: extra.vatPct ?? 18,
+          },
         }),
       "Compra registrada. Cuando llegue el café, registra la recepción.",
     );
-  const receive = (order: number, kg: number, note: string) =>
+  const receive = (order: number, kg: number, note: string, extra: ReceptionExtra = {}) =>
     run(
-      () => request("/compras/" + order + "/recepcion", { method: "POST", body: { fecha_recepcion: today(), cantidad_recibida_kg: kg, observaciones: note.trim() || null } }),
+      () =>
+        request("/compras/" + order + "/recepcion", {
+          method: "POST",
+          body: {
+            fecha_recepcion: today(),
+            cantidad_recibida_kg: kg,
+            observaciones: note.trim() || null,
+            precio_final_kg: extra.finalPrice ?? null,
+            motivo_variacion_precio: extra.priceReason?.trim() || null,
+            puntaje_cata: extra.score ?? null,
+            notas_sabor: extra.flavor?.trim() || null,
+            notas_aroma: extra.aroma?.trim() || null,
+            humedad_pct: extra.moisture ?? null,
+            actividad_agua: extra.waterActivity ?? null,
+            resultados_laboratorio: extra.lab?.trim() || null,
+          },
+        }),
       "Recepción guardada. Los kilos recibidos ya están en inventario.",
     );
   const addMovement = (lot: number, kind: keyof typeof movementCodes, kg: number, note: string) =>
@@ -219,7 +269,7 @@ export function usePilot(nav: NavigateFunction) {
           // El servidor solo permite cambiar las condiciones de venta de un lote ya publicado.
           await request("/lotes/" + lot.id + "/disponibilidad", {
             method: "PATCH",
-            body: { cantidad_disponible_kg: lot.available, precio_kg: lot.price, cantidad_minima_kg: lot.minimum, plazo_entrega_dias: lot.days },
+            body: { cantidad_disponible_kg: lot.available, precio_kg: lot.price, cantidad_minima_kg: lot.minimum, plazo_entrega_dias: lot.days, peso_saco_kg: lot.sackKg ?? null },
           });
           return;
         }
@@ -228,10 +278,21 @@ export function usePilot(nav: NavigateFunction) {
           body: {
             proveedor_id: manual ? lot.supplier : null,
             codigo: lot.code,
+            codigo_proveedor: lot.providerCode || null,
             region: lot.region,
+            zona: lot.zone || null,
             finca: lot.farm || null,
             variedad: lot.variety,
             proceso: processCodes[lot.process] ?? "OTRO",
+            proceso_detalle: lot.processDetail || null,
+            humedad_pct: lot.moisture ?? null,
+            actividad_agua: lot.waterActivity ?? null,
+            densidad: lot.density ?? null,
+            densidad_unidad: lot.density ? lot.densityUnit || "g/L" : null,
+            puntaje_cata: lot.score ?? null,
+            escala: lot.scale ? scaleCodes[lot.scale] : null,
+            peso_saco_kg: lot.sackKg ?? null,
+            moneda: lot.currency ?? "PEN",
             cosecha: String(lot.harvest),
             altitud_msnm: lot.altitude || null,
             caracteristicas: lot.notes || null,
@@ -255,8 +316,13 @@ export function usePilot(nav: NavigateFunction) {
     if (user) await refresh(user);
     setNotice(result.semanas_importadas + " semanas importadas.");
   }
-  const simulate = (days: number, minimum: number) =>
-    request<RecommendationDTO>(`/recomendaciones?plazo_entrega_dias=${days}&cantidad_minima_kg=${minimum}`);
+  const simulate = (days: number, minimum: number, sack?: number) =>
+    request<RecommendationDTO>(`/recomendaciones?plazo_entrega_dias=${days}&cantidad_minima_kg=${minimum}` + (sack ? `&peso_saco_kg=${sack}` : ""));
+  const resolveBuyer = (link: number, approve: boolean) =>
+    run(
+      () => (approve ? request("/vinculos/" + link + "/aprobar", { method: "POST" }) : request("/vinculos/" + link + "/rechazar", { method: "POST" })),
+      approve ? "Comprador aprobado: ya puede ver tus lotes y comprarlos." : "Solicitud rechazada.",
+    );
   const acceptLink = (invitation: string) =>
     run(() => request("/invitaciones/" + encodeURIComponent(invitation) + "/aceptar", { method: "POST" }), "Vínculo aceptado.");
 
@@ -283,6 +349,7 @@ export function usePilot(nav: NavigateFunction) {
       importConsumption,
       simulate,
       acceptLink,
+      resolveBuyer,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data, plan, role, booting, own, user, notice, relations],

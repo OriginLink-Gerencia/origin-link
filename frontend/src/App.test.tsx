@@ -22,10 +22,42 @@ test("convierte un lote de la API a la ficha de la interfaz", () => {
   expect(toLot({ ...lot, proveedor_id: null, registrado_por_tostador: true }, 1)).toMatchObject({ supplier: 1, owner: 1 });
 });
 
+test("la ficha del lote trae código del proveedor, zona, calidad y escala (Á1 a Á5)", () => {
+  const ficha = toLot(
+    { ...lot, codigo_proveedor: "PE-MC", zona: "Jaén", proceso: "FERM_PROLONGADA", proceso_detalle: "72 h", humedad_pct: 10.8, actividad_agua: 0.55, densidad: 720, densidad_unidad: "g/L", puntaje_cata: 86.5, escala: "NANOLOTE" },
+    1,
+  );
+  expect(ficha).toMatchObject({ providerCode: "PE-MC", zone: "Jaén", process: "Fermentación prolongada", processDetail: "72 h", moisture: 10.8, waterActivity: 0.55, density: 720, densityUnit: "g/L", score: 86.5, scale: "Nanolote" });
+});
+
+test("la recepción conserva el precio final, su motivo y la evaluación de calidad (G1 y G2)", () => {
+  const recibida = toOrder({
+    ...purchase,
+    estado: "RECIBIDA",
+    recepcion: { fecha_recepcion: "2026-11-08", cantidad_recibida_kg: 40, observaciones: null, precio_final_kg: 26, motivo_variacion_precio: "Puntaje menor", puntaje_cata: 82, notas_sabor: "Cacao" },
+  });
+  expect(recibida.price).toBe(28.5); // la orden conserva el precio acordado
+  expect(recibida.receipts[0]).toMatchObject({ finalPrice: 26, priceReason: "Puntaje menor", score: 82, flavor: "Cacao" });
+});
+
+test("la compra en dólares trae tipo de cambio, IGV y total en soles (J3)", () => {
+  const o = toOrder({ ...purchase, moneda: "USD", tipo_cambio: 3.75, igv_aplica: true, igv_porcentaje: 18, igv_monto: 205.2, total_con_igv: 1345.2, total_pen: 5044.5 });
+  expect(o).toMatchObject({ currency: "USD", rate: 3.75, vatApplies: true, vatPct: 18, vat: 205.2, totalWithVat: 1345.2, totalPen: 5044.5 });
+});
+
+test("el lote trae el peso del saco y la moneda (J1 y J3)", () => {
+  expect(toLot({ ...lot, peso_saco_kg: 46, moneda: "USD" }, 1)).toMatchObject({ sackKg: 46, currency: "USD" });
+});
+
+test("un proveedor pendiente de aprobación no cuenta como vinculado (A1)", () => {
+  const base = { id: 2, nombre: "Finca", region: null, contacto_nombre: null, contacto_telefono: null, contacto_email: null, invitacion_vigente: null };
+  expect(toSupplier({ ...base, estado_vinculo: "PENDIENTE" })).toMatchObject({ pending: true, linked: false, invited: false });
+});
+
 test("una compra pendiente tiene saldo y una recibida o anulada no", () => {
   expect(pending(toOrder(purchase))).toBe(40);
   const recibida = toOrder({ ...purchase, estado: "RECIBIDA", recepcion: { fecha_recepcion: "2026-11-08", cantidad_recibida_kg: 38, observaciones: "Faltaron 2 kg" } });
-  expect(recibida.receipts).toEqual([{ date: "2026-11-08", kg: 38, note: "Faltaron 2 kg" }]);
+  expect(recibida.receipts).toEqual([expect.objectContaining({ date: "2026-11-08", kg: 38, note: "Faltaron 2 kg", finalPrice: 28.5 })]);
   expect(pending(recibida)).toBe(0);
   expect(pending(toOrder({ ...purchase, estado: "ANULADA" }))).toBe(0);
 });

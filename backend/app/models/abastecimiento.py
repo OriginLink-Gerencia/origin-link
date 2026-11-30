@@ -45,6 +45,11 @@ class Compra(Timestamps, Base):
         server_default=EstadoCompra.PENDIENTE.value,
     )
     observaciones: Mapped[str | None] = mapped_column(Text)
+    # J3: moneda de la operación, tipo de cambio a soles (1 si es PEN) e IGV
+    moneda: Mapped[str] = mapped_column(String(3), default="PEN", server_default="PEN")
+    tipo_cambio: Mapped[Decimal] = mapped_column(Numeric(8, 4), default=Decimal(1), server_default="1")
+    igv_aplica: Mapped[bool] = mapped_column(default=False, server_default="false")
+    igv_porcentaje: Mapped[Decimal] = mapped_column(Numeric(5, 2), default=Decimal("18"), server_default="18")
 
     lote: Mapped[Lote] = relationship()
     proveedor: Mapped[Proveedor] = relationship()
@@ -67,6 +72,17 @@ class Recepcion(Base):
     cantidad_recibida_kg: Mapped[Decimal] = mapped_column(Numeric(10, 2))
     observaciones: Mapped[str | None] = mapped_column(Text)
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    # G1: el precio acordado queda en la compra; aquí el precio final y, si cambió, el motivo
+    precio_final_kg: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))
+    motivo_variacion_precio: Mapped[str | None] = mapped_column(String(200))
+    # G2: evaluación de calidad del tostador al recibir el lote
+    puntaje_cata: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    notas_sabor: Mapped[str | None] = mapped_column(Text)
+    notas_aroma: Mapped[str | None] = mapped_column(Text)
+    humedad_pct: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
+    actividad_agua: Mapped[Decimal | None] = mapped_column(Numeric(4, 3))
+    resultados_laboratorio: Mapped[str | None] = mapped_column(Text)
 
     compra: Mapped[Compra] = relationship(back_populates="recepcion")
 
