@@ -243,3 +243,28 @@ Reglas que el código aplica y que el contrato no detallaba. No cambian ninguna 
 | `GET /recomendaciones` | `plazo_entrega_dias` (0–180) y `cantidad_minima_kg` (≥ 0) calculan la recomendación con las condiciones de otro lote sin guardar nada. La respuesta incluye `dias_cobertura_actual` |
 | Historial semanal | Consumo importado + movimientos de consumo, por semana (lunes). Las semanas sin dato valen 0 y **la semana en curso se excluye** por estar incompleta. El pronóstico empieza el lunes siguiente a la última semana completa |
 | Método de pronóstico | Usa la TCN global si existe `ml/models/tcn_global.pt` (ruta configurable con `MODEL_PATH`, carpeta del código con `ML_PATH`), están instalados `torch`, `numpy` y `pandas` y el historial alcanza el mínimo del modelo. Si no, promedio móvil de 4 semanas y `motivo_metodo` dice por qué |
+
+## Correcciones de las entrevistas (bloque 1: lote y recepción)
+
+Fuente: «Correcciones para la plataforma» (cuatro entrevistas de validación). Migración `0002_correcciones_entrevistas`.
+
+| Tema | Regla |
+|---|---|
+| Ficha del lote (Á1 a Á5) | `LoteIn` y `LoteOut` suman `codigo_proveedor` (país y siglas, ej. `PE-MC`; se guarda en mayúsculas), `zona`, `proceso_detalle` (obligatorio con `proceso: "OTRO"`, útil para métodos combinados), `humedad_pct` (0–100), `actividad_agua` (0–1), `densidad` con `densidad_unidad` (`g/L` o `kg/m3`; la unidad es obligatoria si hay densidad), `puntaje_cata` (0–100) y `escala` (`NANOLOTE`, `LOTE_GRANDE`, `LOTE_MASIVO`, indicada a mano: los límites en kg se acuerdan con los proveedores antes de automatizarla). Todos son opcionales. `proceso` admite además `FERM_PROLONGADA` |
+| `GET /lotes?q=` | Busca por código del lote, código del proveedor, finca, zona, región o nombre del proveedor |
+| `GET /lotes/catalogos` | Variedades sugeridas (texto libre: la lista no restringe), procesos, escalas, tipos de documento y unidades de densidad |
+| Documentos (HU-12, G3) | `POST /lotes/{id}/documentos` (multipart: `tipo` y `archivo`), `GET /lotes/{id}/documentos`, `GET /documentos/{id}/descarga`, `DELETE /documentos/{id}`. PDF, imagen, Word, Excel o CSV de hasta 5 MB; hasta 10 por organización y lote. Los documentos del proveedor los ven los tostadores que ven el lote; los del tostador son privados de ese tostador. Solo quien adjuntó puede eliminar. Se guardan en la base de datos |
+| Recepción (G1) | `RecepcionIn` suma `precio_final_kg` (si falta, es el acordado) y `motivo_variacion_precio` (obligatorio si el precio final difiere del acordado; 422 si falta). La orden conserva `precio_kg`; `RecepcionOut` devuelve `precio_acordado_kg`, `precio_final_kg`, `variacion_precio_kg` y `total_final` |
+| Recepción (G2) | `RecepcionIn` suma `puntaje_cata`, `notas_sabor`, `notas_aroma`, `humedad_pct`, `actividad_agua` y `resultados_laboratorio` (todos opcionales); `RecepcionOut` los devuelve. Los documentos de la recepción se adjuntan al lote |
+
+## Correcciones de las entrevistas (bloques 2 y 3: reposición y acceso)
+
+Migración `0003_reposicion_y_acceso`.
+
+| Tema | Regla |
+|---|---|
+| Sacos (J1) | `LoteIn`/`LoteOut` suman `peso_saco_kg` (opcional, > 0). `GET /recomendaciones?peso_saco_kg=` y `RecomendacionOut.propuesta_sacos` (`peso_saco_kg`, `sacos`, `kg_redondeados`) redondean la propuesta hacia arriba al saco completo. Sin peso de saco, no hay propuesta en sacos |
+| Presupuesto (G4) | `RecomendacionOut.presupuesto` (`PresupuestoEstimado`): importe estimado por variedad · proceso con el precio medio de las compras de los últimos 90 días; los kilos se reparten según la proporción comprada. Las compras en USD se convierten a soles con su `tipo_cambio`. Sin compras recientes, no hay presupuesto |
+| Rendimiento de tostado (J2) | `GET/PUT /configuracion` (`rendimiento_tostado`, 0.5–1, por defecto 0.80). `POST /conversiones-tostado` recibe kilos de café tostado y devuelve los kilos de verde necesarios (`tostado ÷ rendimiento`, redondeo hacia arriba a 2 decimales); `GET /conversiones-tostado` lista el historial |
+| Moneda e IGV (J3) | `LoteIn.moneda` y `CompraIn.moneda` (`PEN` o `USD`). Con `USD`, `tipo_cambio` es obligatorio (422 si falta) y manual. `igv_aplica` e `igv_porcentaje` (por defecto 18) se definen por operación. `CompraOut` devuelve `subtotal`, `igv_monto`, `total_con_igv` y `total_pen`. Las reglas fiscales finales están por validar con el contador |
+| Aprobación del comprador (A1) | Nuevo estado de vínculo `PENDIENTE`. Aceptar una invitación deja el vínculo en `PENDIENTE`: el tostador no ve lotes ni compra hasta que la cooperativa lo apruebe. `POST /vinculos/{proveedor_id}/aprobar` → `VINCULADO` y `POST /vinculos/{proveedor_id}/rechazar` → `SIN_VINCULAR` (borra el enlace); ambos 204, solo cooperativa. `GET /vinculos` lista `PENDIENTE` y `VINCULADO` con los datos del comprador. Invitar a un proveedor `PENDIENTE` → 409 |

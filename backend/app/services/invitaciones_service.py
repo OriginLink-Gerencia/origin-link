@@ -14,6 +14,10 @@ from app.schemas.auth import RegistroPorInvitacionIn
 from app.services.auth_service import CorreoDuplicado
 
 
+# Un vínculo aceptado pero aún no aprobado también ocupa la invitación.
+EN_USO = (EstadoVinculo.VINCULADO, EstadoVinculo.PENDIENTE)
+
+
 class InvitacionInvalida(Exception):
     pass
 
@@ -46,7 +50,7 @@ def informacion(db: Session, token: str) -> dict | None:
     return {
         "tostador": tostador.nombre,
         "proveedor": proveedor.nombre,
-        "vigente": es_vigente(inv) and proveedor.estado_vinculo != EstadoVinculo.VINCULADO,
+        "vigente": es_vigente(inv) and proveedor.estado_vinculo not in EN_USO,
         "expira_en": inv.expira_en,
     }
 
@@ -57,7 +61,7 @@ def registrar_cooperativa(db: Session, datos: RegistroPorInvitacionIn) -> Usuari
     if inv is None or not es_vigente(inv):
         raise InvitacionInvalida
     proveedor = db.get(Proveedor, inv.proveedor_id)
-    if proveedor is None or proveedor.estado_vinculo == EstadoVinculo.VINCULADO:
+    if proveedor is None or proveedor.estado_vinculo in EN_USO:
         raise InvitacionInvalida
     correo = str(datos.email).strip().lower()
     if db.scalar(select(Usuario.id).where(Usuario.email == correo)) is not None:
@@ -78,7 +82,7 @@ def registrar_cooperativa(db: Session, datos: RegistroPorInvitacionIn) -> Usuari
     db.add(usuario)
     db.flush()
     proveedor.organizacion_proveedora_id = organizacion.id
-    proveedor.estado_vinculo = EstadoVinculo.VINCULADO
+    proveedor.estado_vinculo = EstadoVinculo.PENDIENTE  # A1: el proveedor aprueba al comprador antes de habilitar compras
     inv.usada_en = datetime.now(UTC)
     try:
         db.commit()
@@ -98,7 +102,7 @@ def aceptar_por_usuario(db: Session, token: str, usuario: Usuario) -> dict:
     if inv is None or not es_vigente(inv):
         raise InvitacionInvalida
     proveedor = db.get(Proveedor, inv.proveedor_id)
-    if proveedor is None or proveedor.estado_vinculo == EstadoVinculo.VINCULADO:
+    if proveedor is None or proveedor.estado_vinculo in EN_USO:
         raise InvitacionInvalida
     ya = db.scalar(
         select(Proveedor.id).where(
@@ -109,7 +113,7 @@ def aceptar_por_usuario(db: Session, token: str, usuario: Usuario) -> dict:
     if ya is not None:
         raise VinculoExistente
     proveedor.organizacion_proveedora_id = usuario.organizacion_id
-    proveedor.estado_vinculo = EstadoVinculo.VINCULADO
+    proveedor.estado_vinculo = EstadoVinculo.PENDIENTE  # A1: el proveedor aprueba al comprador antes de habilitar compras
     inv.usada_en = datetime.now(UTC)
     try:
         db.commit()
@@ -117,4 +121,9 @@ def aceptar_por_usuario(db: Session, token: str, usuario: Usuario) -> dict:
         db.rollback()
         raise VinculoExistente from exc
     tostador = db.get(Organizacion, proveedor.tostador_id)
-    return {"tostador_id": tostador.id, "tostador": tostador.nombre, "vinculado_desde": inv.usada_en}
+    return {
+        "tostador_id": tostador.id,
+        "tostador": tostador.nombre,
+        "vinculado_desde": inv.usada_en,
+        "estado": proveedor.estado_vinculo.value,
+    }

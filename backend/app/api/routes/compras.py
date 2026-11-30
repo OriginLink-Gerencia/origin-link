@@ -1,5 +1,7 @@
 """EP-04 Compras y recepciones."""
 
+from decimal import Decimal
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -42,7 +44,13 @@ def registrar(datos: CompraIn, usuario: Usuario = Depends(exigir_tostador), db: 
     if lote is None:
         raise HTTPException(status_code=404, detail="Lote no encontrado")
     ficha = _ficha_del_lote(db, usuario, lote)
-    compra = Compra(tostador_id=usuario.organizacion_id, proveedor_id=ficha.id, **datos.model_dump())
+    campos = datos.model_dump()
+    moneda = campos["moneda"] or lote.moneda
+    if moneda == "USD" and campos["tipo_cambio"] is None:
+        raise HTTPException(status_code=422, detail="Indica el tipo de cambio (soles por dólar) de la compra en USD")
+    campos["moneda"] = moneda
+    campos["tipo_cambio"] = campos["tipo_cambio"] if moneda == "USD" else Decimal(1)
+    compra = Compra(tostador_id=usuario.organizacion_id, proveedor_id=ficha.id, **campos)
     db.add(compra)
     db.commit()
     db.refresh(compra)
@@ -78,7 +86,14 @@ def recibir(
         raise HTTPException(status_code=404, detail="Compra no encontrada")
     if compra.estado != EstadoCompra.PENDIENTE:
         raise HTTPException(status_code=409, detail="La compra ya fue recibida o está anulada")
-    recepcion = Recepcion(compra=compra, **datos.model_dump())
+    campos = datos.model_dump()
+    if campos["precio_final_kg"] is None:
+        campos["precio_final_kg"] = compra.precio_kg
+    elif campos["precio_final_kg"] != compra.precio_kg and not (campos["motivo_variacion_precio"] or "").strip():
+        raise HTTPException(status_code=422, detail="Indica el motivo de la variación de precio")  # G1
+    if campos["precio_final_kg"] == compra.precio_kg:
+        campos["motivo_variacion_precio"] = None
+    recepcion = Recepcion(compra=compra, **campos)
     db.add(recepcion)
     db.flush()
     db.add(

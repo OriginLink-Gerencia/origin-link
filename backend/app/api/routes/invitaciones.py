@@ -30,6 +30,7 @@ class VinculoAceptadoOut(BaseModel):
     tostador_id: int
     tostador: str
     vinculado_desde: datetime
+    estado: str = "PENDIENTE"  # A1: PENDIENTE hasta que el proveedor apruebe al comprador
 
 
 @router.get("/{token}", response_model=InvitacionInfoOut)

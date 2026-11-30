@@ -14,14 +14,19 @@ import { Action, Header, Panel, Table } from "../components/UI";
 import {
   after,
   kg,
-  money,
+  moneyIn,
   ownLots,
   TODAY,
   visibleLots,
 } from "../lib/demo";
 import type { Data, Lot } from "../lib/demo";
 import { useDemo } from "../lib/session";
-const processes = ["Lavado", "Honey", "Natural", "Anaeróbico", "Otro"];
+import LotDocuments from "../components/LotDocuments";
+import { scaleLabels } from "../lib/backend";
+const processes = ["Lavado", "Honey", "Natural", "Anaeróbico", "Fermentación prolongada", "Otro"];
+// Á3: variedades usadas en Perú; el campo admite cualquier otra.
+const varieties = ["Typica", "Bourbon", "Caturra", "Catuaí", "Pache", "Catimor", "Gesha", "Pacamara", "Maragogipe", "Mundo Novo", "Castillo", "Colombia", "Java", "SL-28", "Marsellesa"];
+const dash = "—";
 function specs(d: Data, l: Lot) {
   const supplier = d.suppliers.find((p) => p.id === l.supplier);
   const stats = performance(
@@ -30,17 +35,26 @@ function specs(d: Data, l: Lot) {
     ),
   );
   return {
-    Proveedor: supplier?.name,
+    Proveedor: (supplier?.name ?? "") + (l.providerCode ? " · " + l.providerCode : ""),
     "Cumplimiento de cantidad": stats?.weight ?? "Sin entregas",
     "Entregas a tiempo": stats?.onTime ?? "Sin entregas",
     "Última actualización": l.updated ?? TODAY,
+    // Á2: región, zona, parcela o finca, altitud, variedad, proceso y año de cosecha
     Origen: l.region ?? d.suppliers.find((p) => p.id === l.supplier)?.region,
-    Finca: l.farm,
+    "Zona o localidad": l.zone || dash,
+    "Parcela o finca": l.farm || dash,
+    Altitud: l.altitude ? l.altitude + " m s. n. m." : dash,
     Variedad: l.variety,
-    Proceso: l.process,
+    Proceso: l.process + (l.processDetail ? " (" + l.processDetail + ")" : ""),
     Cosecha: l.harvest,
-    Altitud: l.altitude + " m s. n. m.",
-    "Precio por kg": money(l.price),
+    // Á4 y Á5
+    "Puntaje de cata": l.score != null ? String(l.score) : dash,
+    "Humedad": l.moisture != null ? l.moisture + " %" : dash,
+    "Actividad de agua (a_w)": l.waterActivity != null ? String(l.waterActivity) : dash,
+    Densidad: l.density != null ? l.density + " " + (l.densityUnit ?? "") : dash,
+    "Escala del lote": l.scale || dash,
+    "Precio por kg": moneyIn(l.price, l.currency),
+    Presentación: l.sackKg ? "Sacos de " + l.sackKg + " kg" : dash,
     Disponible: kg(l.available),
     "Compra mínima": kg(l.minimum),
     "Plazo de entrega": l.days + " días",
@@ -71,8 +85,10 @@ export function Catalog() {
       (!available || l.available >= l.minimum) &&
       [
         l.code,
+        l.providerCode,
         l.variety,
         l.farm,
+        l.zone,
         specs(d, l).Origen,
         d.suppliers.find((p) => p.id === l.supplier)?.name,
       ]
@@ -123,7 +139,7 @@ export function Catalog() {
           <input
             type="search"
             value={query}
-            placeholder={translate("Código, finca o variedad")}
+            placeholder={translate("Código, proveedor, finca o variedad")}
             onChange={(e) => Q(e.target.value)}
           />
         </label>
@@ -208,7 +224,7 @@ export function Catalog() {
               <dl className="lot-terms">
                 <div>
                   <dt>Precio por kg</dt>
-                  <dd>{money(l.price)}</dd>
+                  <dd>{moneyIn(l.price, l.currency)}</dd>
                 </div>
                 <div>
                   <dt>Disponible</dt>
@@ -312,7 +328,7 @@ export function LotDetail() {
         eyebrow={l.code + " / " + specs(d, l).Origen}
         title={l.variety + " · " + l.process}
       >
-        {translate(d.suppliers.find((p) => p.id === l.supplier)?.name)}
+        {translate(specs(d, l).Proveedor)}
       </Header>
       <Panel title={translate("Ficha de origen")}>
         <dl className="specs">
@@ -328,6 +344,7 @@ export function LotDetail() {
         <h3>{translate("Muestra y evaluación declarada")}</h3>
         <p>{translate(l.notes || "Sin evaluación registrada.")}</p>
       </Panel>
+      <LotDocuments lotId={l.id} />
       {translate(
         roast ? (
           <Panel title="Registrar compra acordada">
@@ -338,7 +355,12 @@ export function LotDetail() {
                 onSubmit={async (e) => {
                   e.preventDefault();
                   const v = values(e.currentTarget);
-                  if (await s.buy(l.id, +v.kg, +v.price, v.due)) nav("/compras");
+                  const currency = v.currency || "PEN";
+                  if (currency === "USD" && !(+v.rate > 0)) {
+                    s.setNotice("Indica el tipo de cambio (soles por dólar) de la compra.");
+                    return;
+                  }
+                  if (await s.buy(l.id, +v.kg, +v.price, v.due, { currency, rate: currency === "USD" ? +v.rate : undefined, vat: v.vat === "on", vatPct: +v.vatPct || 18 })) nav("/compras");
                 }}
               >
                 <div className="fields">
@@ -352,7 +374,7 @@ export function LotDetail() {
                     defaultValue={l.minimum}
                   />
                   <NumberField
-                    label="Precio acordado (S/ por kg)"
+                    label={"Precio acordado (" + (l.currency === "USD" ? "US$" : "S/") + " por kg)"}
                     required
                     name="price"
 
@@ -367,6 +389,25 @@ export function LotDetail() {
                     defaultValue={after(l.days)}
                   />
                 </div>
+                <div className="fields">
+                  <label>
+                    Moneda de la operación
+                    <select name="currency" defaultValue={l.currency ?? "PEN"}>
+                      <option value="PEN">Soles (PEN)</option>
+                      <option value="USD">Dólares (USD)</option>
+                    </select>
+                  </label>
+                  <NumberField label="Tipo de cambio (S/ por US$; solo en dólares)" name="rate" min=".01" step=".0001" />
+                  <label className="check">
+                    <input type="checkbox" name="vat" /> Aplicar IGV a esta compra
+                  </label>
+                  <NumberField label="IGV (%)" name="vatPct" min="0" max="30" step=".01" defaultValue={18} />
+                </div>
+                {l.sackKg ? (
+                  <p>
+                    Presentación: sacos de {l.sackKg} kg. Para pedir sacos completos, compra múltiplos de {l.sackKg} kg.
+                  </p>
+                ) : null}
                 <p>Disponible para esta compra: {kg(l.available)}.</p>
                 <button>Confirmar compra</button>
               </form>
@@ -421,12 +462,23 @@ export function LotEditor() {
             owner: manual ? s.supplier : undefined,
             documents: l?.documents,
             region: v.region.trim(),
+            zone: v.zone.trim(),
+            providerCode: v.providerCode.trim().toUpperCase(),
             code: v.code.trim(),
             farm: v.farm.trim(),
             variety: v.variety.trim(),
             process: v.process,
+            processDetail: v.processDetail.trim(),
             harvest: +v.harvest,
             altitude: +v.altitude,
+            moisture: v.moisture ? +v.moisture : undefined,
+            waterActivity: v.waterActivity ? +v.waterActivity : undefined,
+            density: v.density ? +v.density : undefined,
+            densityUnit: v.density ? v.densityUnit : undefined,
+            score: v.score ? +v.score : undefined,
+            scale: v.scale || undefined,
+            sackKg: v.sackKg ? +v.sackKg : undefined,
+            currency: v.currency || "PEN",
             price: +v.price,
             available: +v.available,
             minimum: +v.minimum,
@@ -435,7 +487,7 @@ export function LotEditor() {
           };
           // Un lote ya publicado solo cambia sus condiciones de venta; el resto de la ficha queda como se registró.
           const saved: Lot = l
-            ? { ...l, price: lot.price, available: lot.available, minimum: lot.minimum, days: lot.days }
+            ? { ...l, price: lot.price, available: lot.available, minimum: lot.minimum, days: lot.days, sackKg: lot.sackKg }
             : lot;
           if (await s.saveLot(saved, manual)) nav("/lotes");
         }}
@@ -457,6 +509,7 @@ export function LotEditor() {
             </label>
           ),
         )}
+        <h3>{translate("Origen")}</h3>
         <div className="fields">
           <label>
             {translate(" Región de origen ")}
@@ -468,32 +521,36 @@ export function LotEditor() {
               readOnly={Boolean(l)}
             />
           </label>
-          {translate(
-            (
-              [
-                ["code", "Código"],
-                ["farm", "Finca y localidad"],
-                ["variety", "Variedad"],
-              ] as const
-            ).map(([k, n]) => (
-              <label key={k}>
-                {n}
-                <input
-                  name={k}
-                  required
-                  defaultValue={l?.[k]}
-                  readOnly={Boolean(l)}
-                />
-              </label>
-            )),
-          )}
+          <label>
+            {translate("Zona o localidad")}
+            <input name="zone" defaultValue={l?.zone} readOnly={Boolean(l)} />
+          </label>
+          <label>
+            {translate("Parcela o finca")}
+            <input name="farm" required defaultValue={l?.farm} readOnly={Boolean(l)} />
+          </label>
+          <NumberField
+            label={translate("Altitud (m s. n. m.)")}
+            name="altitude"
+            required
+            readOnly={Boolean(l)}
+            min={1}
+            max={4500}
+            step={1}
+            defaultValue={l?.altitude}
+          />
+          <label>
+            {translate("Variedad")}
+            <input name="variety" required list="varieties" defaultValue={l?.variety} readOnly={Boolean(l)} />
+            <datalist id="varieties">
+              {varieties.map((v) => (
+                <option key={v} value={v} />
+              ))}
+            </datalist>
+          </label>
           <label>
             {translate(" Proceso ")}
-            <select
-              name="process"
-              defaultValue={l?.process}
-              disabled={Boolean(l)}
-            >
+            <select name="process" defaultValue={l?.process} disabled={Boolean(l)}>
               {translate(
                 processes.map((p) => (
                   <option value={p} key={p}>
@@ -503,34 +560,99 @@ export function LotEditor() {
               )}
             </select>
           </label>
+          <label>
+            {translate("Detalle del proceso (obligatorio si eliges «Otro»; úsalo también para combinar métodos)")}
+            <input
+              name="processDetail"
+              placeholder={translate("Ej. Lavado con fermentación anaeróbica de 72 h")}
+              defaultValue={l?.processDetail}
+              readOnly={Boolean(l)}
+            />
+          </label>
+          <NumberField
+            label={translate("Año de cosecha")}
+            name="harvest"
+            required
+            readOnly={Boolean(l)}
+            min={2000}
+            max={2026}
+            step={1}
+            defaultValue={l?.harvest ?? 2026}
+          />
+        </div>
+        <h3>{translate("Identificación y escala")}</h3>
+        <div className="fields">
+          <label>
+            {translate("Código del lote")}
+            <input name="code" required defaultValue={l?.code} readOnly={Boolean(l)} />
+          </label>
+          <label>
+            {translate("Código del proveedor (país y siglas, ej. PE-MC)")}
+            <input
+              name="providerCode"
+              pattern="[A-Za-z]{2}-[A-Za-z0-9]{2,8}"
+              title={translate("Dos letras de país, guion y las siglas del proveedor. Ej. PE-MC")}
+              placeholder="PE-MC"
+              defaultValue={l?.providerCode}
+              readOnly={Boolean(l)}
+            />
+          </label>
+          <label>
+            {translate("Escala del lote")}
+            <select name="scale" defaultValue={l?.scale ?? ""} disabled={Boolean(l)}>
+              <option value="">{translate("Sin indicar")}</option>
+              {Object.values(scaleLabels).map((label) => (
+                <option key={label} value={label}>
+                  {translate(label)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <h3>{translate("Calidad declarada")}</h3>
+        <div className="fields">
           {translate(
             (
               [
-                ["harvest", "Año de cosecha", 2000, 2026, 1],
-                ["altitude", "Altitud (m s. n. m.)", 1, 4500, 1],
-                ["price", "Precio (S/ por kg)", 0.01, 9999, 0.01],
-                [
-                  "available",
-                  "Disponibilidad (kg)",
-                  l ? 0 : 0.01,
-                  999999,
-                  0.01,
-                ],
+                ["score", "Puntaje de cata (0 a 100)", 0, 100, 0.25, l?.score],
+                ["moisture", "Humedad (%)", 0, 100, 0.1, l?.moisture],
+                ["waterActivity", "Actividad de agua (a_w, 0 a 1)", 0, 1, 0.001, l?.waterActivity],
+                ["density", "Densidad", 0.01, 9999, 0.01, l?.density],
+              ] as const
+            ).map(([k, label, min, max, step, value]) => (
+              <NumberField key={k} label={label} name={k} readOnly={Boolean(l)} min={min} max={max} step={step} defaultValue={value} />
+            )),
+          )}
+          <label>
+            {translate("Unidad de la densidad")}
+            <select name="densityUnit" defaultValue={l?.densityUnit ?? "g/L"} disabled={Boolean(l)}>
+              <option value="g/L">g/L</option>
+              <option value="kg/m3">kg/m³</option>
+            </select>
+          </label>
+        </div>
+        <h3>{translate("Condiciones de venta")}</h3>
+        <div className="fields">
+          <label>
+            {translate("Moneda del precio")}
+            <select name="currency" defaultValue={l?.currency ?? "PEN"} disabled={Boolean(l)}>
+              <option value="PEN">{translate("Soles (PEN)")}</option>
+              <option value="USD">{translate("Dólares (USD)")}</option>
+            </select>
+          </label>
+          <NumberField label={translate("Presentación: kg por saco (ej. 46 o 69)")} name="sackKg" min={1} max={200} step={0.01} defaultValue={l?.sackKg} />
+        </div>
+        <div className="fields">
+          {translate(
+            (
+              [
+                ["price", "Precio por kg", 0.01, 9999, 0.01],
+                ["available", "Disponibilidad (kg)", l ? 0 : 0.01, 999999, 0.01],
                 ["minimum", "Pedido mínimo (kg)", 0.01, 999999, 0.01],
                 ["days", "Plazo de entrega (días)", 1, 365, 1],
               ] as const
             ).map(([k, label, min, max, step]) => (
-              <NumberField
-                key={k}
-                label={label}
-                name={k}
-                required
-                readOnly={Boolean(l) && (k === "harvest" || k === "altitude")}
-                min={min}
-                max={max}
-                step={step}
-                defaultValue={l?.[k] ?? (k === "harvest" ? 2026 : undefined)}
-              />
+              <NumberField key={k} label={label} name={k} required min={min} max={max} step={step} defaultValue={l?.[k]} />
             )),
           )}
         </div>

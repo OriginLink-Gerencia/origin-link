@@ -60,6 +60,11 @@ def test_flujo_completo_de_abastecimiento_con_jwt(api):
     )
     assert reg.status_code == 201
     coop = _auth(reg.json()["access_token"])
+    # A1: el comprador queda pendiente hasta que el proveedor lo apruebe
+    assert api.get(f"{API}/proveedores/{prov['id']}", headers=tostador).json()["estado_vinculo"] == "PENDIENTE"
+    pendientes = api.get(f"{API}/vinculos", headers=coop).json()
+    assert [(v["tostador"], v["estado"]) for v in pendientes] == [("Tostaduría Raúl", "PENDIENTE")]
+    assert api.post(f"{API}/vinculos/{pendientes[0]['proveedor_id']}/aprobar", headers=coop).status_code == 200
     assert api.get(f"{API}/proveedores/{prov['id']}", headers=tostador).json()["estado_vinculo"] == "VINCULADO"
     assert [v["tostador"] for v in api.get(f"{API}/vinculos", headers=coop).json()] == ["Tostaduría Raúl"]
 

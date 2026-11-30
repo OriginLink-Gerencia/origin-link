@@ -73,6 +73,12 @@ class InvitacionInfoOut(BaseModel):
 class VinculoOut(BaseModel):
     """HU-07, vista de la cooperativa: tostadores con los que comparte lotes."""
 
+    proveedor_id: int  # ficha del vínculo; se usa para aprobar o rechazar
     tostador_id: int
     tostador: str
+    tostador_ruc: str | None = None  # A1: datos para verificar al comprador
+    tostador_region: str | None = None
+    tostador_contacto: str | None = None
+    tostador_email: str | None = None
+    estado: EstadoVinculo  # PENDIENTE (por aprobar) o VINCULADO
     vinculado_desde: datetime

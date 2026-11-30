@@ -18,6 +18,9 @@ KgConSigno = Annotated[
 ]
 
 
+Medida = Annotated[Decimal, PlainSerializer(float, return_type=float, when_used="json")]  # humedad, a_w, puntaje...
+
+
 class Esquema(BaseModel):
     """Base de las respuestas: permite construirlas desde objetos ORM."""
 
