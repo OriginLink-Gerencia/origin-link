@@ -62,6 +62,8 @@ export const english: Record<string, string> = {
   "Iniciar sesión": "Sign in",
   "Ya tengo una cuenta": "I already have an account",
   "Registrar una tostadora": "Register a roaster",
+  "¿Eres cooperativa o productor? Tu cuenta se crea con el enlace de invitación de la tostadora que te compra. Pídeselo y ábrelo para registrarte y vincularte.":
+    "Are you a cooperative or producer? Your account is created with the invitation link from the roaster that buys from you. Ask for it and open it to register and link up.",
   "Probar con datos de demostración": "Try demo data",
   Tostadora: "Roaster",
   "Entrar como tostadora →": "Enter as roaster →",

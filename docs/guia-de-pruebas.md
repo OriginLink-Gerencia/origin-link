@@ -37,7 +37,7 @@ Esta guía permite que una persona que no conoce el sistema compruebe **todas su
 
 | # | Acción | Datos | Resultado esperado | ✔ |
 |---|---|---|---|---|
-| 1.1 | Abre `<URL>`. Revisa la pantalla de entrada | — | Aparece "Entra a tu espacio" con correo, contraseña, el botón *Iniciar sesión* y el enlace *Registrar una tostadora* | ☐ |
+| 1.1 | Abre `<URL>`. Revisa la pantalla de entrada | — | Aparece "Entra a tu espacio" con correo, contraseña, el botón *Iniciar sesión*, el enlace *Registrar una tostadora* y el aviso "¿Eres cooperativa o productor? Tu cuenta se crea con el enlace de invitación…" | ☐ |
 | 1.2 | Pulsa *Registrar una tostadora* | — | El formulario cambia a "Registrar tostadora" y pide nombre de la organización, tu nombre, correo y contraseña | ☐ |
 | 1.3 | **Prueba de error:** contraseña corta | Organización `Tostaduría Prueba SAC`, nombre `Marta Quispe`, correo `tostadora.prueba@correo.com`, contraseña `abc` | No deja crear la cuenta (pide mínimo 8 caracteres) | ☐ |
 | 1.4 | Registro correcto | Los mismos datos con contraseña `Prueba2026!` y pulsa *Crear cuenta* | Entras al sistema. En el menú lateral aparece **TOSTADORA** y el nombre `Tostaduría Prueba SAC`, con las opciones *Resumen, Inventario, Pronóstico, Lotes, Compras, Proveedores* | ☐ |
@@ -78,6 +78,8 @@ En la ventana normal (tostadora), menú **Proveedores**.
 ## 3. Invitación y aprobación del comprador (HU-03, HU-06, HU-07, corrección A1)
 
 Aquí se usan las **dos ventanas**: tostadora (normal) y cooperativa (incógnito).
+
+> **Cómo se registra una cooperativa.** No hay un botón de registro abierto para cooperativas: se unen **solo por invitación** de una tostadora (HU-03). La tostadora registra al proveedor en *Proveedores*, pulsa *Invitar proveedor* y le envía el enlace. La cooperativa abre el enlace y crea su cuenta (o acepta con su cuenta si ya la tiene). Después la cooperativa aprueba o rechaza al comprador (corrección A1). Por eso esta sección empieza en la tostadora.
 
 | # | Ventana | Acción | Datos | Resultado esperado | ✔ |
 |---|---|---|---|---|---|
