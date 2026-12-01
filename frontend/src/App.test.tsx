@@ -103,7 +103,7 @@ test("sin pronóstico el resumen indica el motivo y no inventa cifras", () => {
 
 test("traduce los errores de validación de la API", () => {
   expect(messageFrom("Lote no encontrado", 404)).toBe("Lote no encontrado");
-  expect(messageFrom([{ loc: ["body", "cantidad_kg"], msg: "Input should be greater than 0" }], 422)).toBe("Revisa la cantidad: Input should be greater than 0");
+  expect(messageFrom([{ loc: ["body", "cantidad_kg"], msg: "Input should be greater than 0" }], 422)).toBe("Revisa la cantidad: debe ser mayor que 0");
   expect(messageFrom(undefined, 403)).toMatch(/permiso/);
 });
 

@@ -27,7 +27,7 @@ const processes = ["Lavado", "Honey", "Natural", "Anaeróbico", "Fermentación p
 // Á3: variedades usadas en Perú; el campo admite cualquier otra.
 const varieties = ["Typica", "Bourbon", "Caturra", "Catuaí", "Pache", "Catimor", "Gesha", "Pacamara", "Maragogipe", "Mundo Novo", "Castillo", "Colombia", "Java", "SL-28", "Marsellesa"];
 const dash = "—";
-function specs(d: Data, l: Lot) {
+function specs(d: Data, l: Lot, owner = "") {
   const supplier = d.suppliers.find((p) => p.id === l.supplier);
   const stats = performance(
     d.orders.filter(
@@ -35,7 +35,7 @@ function specs(d: Data, l: Lot) {
     ),
   );
   return {
-    Proveedor: (supplier?.name ?? "") + (l.providerCode ? " · " + l.providerCode : ""),
+    Proveedor: (supplier?.name ?? owner) + (l.providerCode ? " · " + l.providerCode : ""),
     "Cumplimiento de cantidad": stats?.weight ?? "Sin entregas",
     "Entregas a tiempo": stats?.onTime ?? "Sin entregas",
     "Última actualización": l.updated ?? TODAY,
@@ -64,6 +64,7 @@ export function Catalog() {
   const s = useDemo(),
     d = s.data,
     roast = s.role === "tostadora",
+    owner = roast ? "" : s.name,
     [params] = useSearchParams(),
     lots = roast ? visibleLots(d) : ownLots(d, s.supplier);
   const [query, Q] = useState(""),
@@ -89,7 +90,7 @@ export function Catalog() {
         l.variety,
         l.farm,
         l.zone,
-        specs(d, l).Origen,
+        specs(d, l, owner).Origen,
         d.suppliers.find((p) => p.id === l.supplier)?.name,
       ]
         .join(" ")
@@ -211,13 +212,13 @@ export function Catalog() {
             >
               <header className="lot-head">
                 <small>
-                  {specs(d, l).Origen} · {l.code}
+                  {specs(d, l, owner).Origen} · {l.code}
                 </small>
                 <span className="process-tag">{l.process}</span>
               </header>
               <h2>{l.variety}</h2>
               <p>
-                {specs(d, l).Proveedor} · {l.altitude} m s. n. m.
+                {specs(d, l, owner).Proveedor} · {l.altitude} m s. n. m.
               </p>
               <p>{l.farm}</p>
               {l.owner && <small>Registrado por el tostador</small>}
@@ -282,11 +283,11 @@ export function Catalog() {
               </p>
             ) : (
               <Table labels={["Característica", ...compare.map((l) => l.code)]}>
-                {Object.keys(specs(d, compare[0])).map((k, i) => (
+                {Object.keys(specs(d, compare[0], owner)).map((k, i) => (
                   <tr key={k}>
                     <th>{k}</th>
                     {compare.map((l) => (
-                      <td key={l.id}>{Object.values(specs(d, l))[i]}</td>
+                      <td key={l.id}>{Object.values(specs(d, l, owner))[i]}</td>
                     ))}
                   </tr>
                 ))}
@@ -311,7 +312,8 @@ export function LotDetail() {
     d = s.data,
     { id } = useParams(),
     nav = useNavigate(),
-    roast = s.role === "tostadora";
+    roast = s.role === "tostadora",
+    owner = roast ? "" : s.name;
   const l = (roast ? visibleLots(d) : ownLots(d, s.supplier)).find(
     (l) => l.id === Number(id),
   );
@@ -325,15 +327,15 @@ export function LotDetail() {
     <>
       <Link to="/lotes">{translate("← Catálogo")}</Link>
       <Header
-        eyebrow={l.code + " / " + specs(d, l).Origen}
+        eyebrow={l.code + " / " + specs(d, l, owner).Origen}
         title={l.variety + " · " + l.process}
       >
-        {translate(specs(d, l).Proveedor)}
+        {translate(specs(d, l, owner).Proveedor)}
       </Header>
       <Panel title={translate("Ficha de origen")}>
         <dl className="specs">
           {translate(
-            Object.entries(specs(d, l)).map(([k, v]) => (
+            Object.entries(specs(d, l, owner)).map(([k, v]) => (
               <div key={k}>
                 <dt>{k}</dt>
                 <dd>{v}</dd>

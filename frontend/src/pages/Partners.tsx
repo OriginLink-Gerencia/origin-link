@@ -211,7 +211,7 @@ export default function Partners() {
                   <span className="tag">Vínculo activo</span>
                 </header>
                 <p>
-                  {s.data.orders.filter((o) => o.roasterId === r.id).length}{" "}
+                  {s.data.orders.filter((o) => o.roaster === r.name).length}{" "}
                   pedidos registrados
                 </p>
               </article>
@@ -282,17 +282,20 @@ export default function Partners() {
           ) : (
             <Table
               labels={[
+                "Compra",
                 "Tostadora",
                 "Lote",
-                "Compra",
+                "Fecha de compra",
                 "Entrega acordada",
                 "Acordado",
                 "Recibido",
                 "Por entregar",
+                "Estado",
               ]}
             >
               {s.data.orders.map((o) => (
                 <tr key={o.id}>
+                  <td>#{o.id}</td>
                   <td>{o.roaster}</td>
                   <td>{s.data.lots.find((l) => l.id === o.lot)?.code}</td>
                   <td>{dateLabel(o.date)}</td>
@@ -300,6 +303,7 @@ export default function Partners() {
                   <td>{kg(o.kg)}</td>
                   <td>{kg(received(o))}</td>
                   <td>{kg(pending(o))}</td>
+                  <td>{o.status ?? (o.closed ? "Cerrada" : "Pendiente")}</td>
                 </tr>
               ))}
             </Table>
