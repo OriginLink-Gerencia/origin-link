@@ -26,6 +26,26 @@ const fields: Record<string, string> = {
   password: "la contraseña",
 };
 
+/** Mensajes de validación de la API (pydantic, en inglés) pasados a español. */
+const rules: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^String should have at least (\d+) characters?/i, (m) => "debe tener al menos " + m[1] + " caracteres"],
+  [/^String should have at most (\d+) characters?/i, (m) => "no puede superar los " + m[1] + " caracteres"],
+  [/^Field required/i, () => "es obligatorio"],
+  [/email address/i, () => "no es un correo válido"],
+  [/^Input should be greater than or equal to (.+)/i, (m) => "debe ser mayor o igual que " + m[1]],
+  [/^Input should be greater than (.+)/i, (m) => "debe ser mayor que " + m[1]],
+  [/^Input should be less than or equal to (.+)/i, (m) => "debe ser menor o igual que " + m[1]],
+  [/^Input should be a valid (number|integer)/i, () => "debe ser un número válido"],
+  [/^Input should be a valid date/i, () => "debe ser una fecha válida"],
+];
+export function spanish(msg: string): string {
+  for (const [re, fn] of rules) {
+    const m = msg.match(re);
+    if (m) return fn(m);
+  }
+  return msg;
+}
+
 /** Convierte el `detail` de FastAPI (texto o lista de errores de validación) en un mensaje para la persona. */
 export function messageFrom(detail: Detail, status: number): string {
   if (typeof detail === "string") return detail;
@@ -33,7 +53,7 @@ export function messageFrom(detail: Detail, status: number): string {
     const first = detail[0];
     const field = String(first.loc?.[first.loc.length - 1] ?? "");
     const prefix = fields[field] ? "Revisa " + fields[field] + ": " : "Revisa los datos: ";
-    return prefix + (first.msg ?? "valor no válido").replace(/^Value error, /, "");
+    return prefix + spanish((first.msg ?? "valor no válido").replace(/^Value error, /, ""));
   }
   if (status === 401) return "Tu sesión venció. Vuelve a iniciar sesión.";
   if (status === 403) return "No tienes permiso para esta acción.";
