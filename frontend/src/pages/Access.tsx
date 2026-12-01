@@ -35,6 +35,7 @@ export default function Access() {
         <button disabled={busy}>{busy?"Procesando…":signup?(invited?"Crear cuenta y aceptar":"Crear cuenta"):(invited?"Entrar y aceptar":"Iniciar sesión")}</button>
       </form>
       <button className="quiet" onClick={()=>{setSignup(!signup);setError("");}}>{signup?"Ya tengo una cuenta":invited?"Crear cuenta de cooperativa":"Registrar una tostadora"}</button></>}
+      {!invited && <p className="coop-note">{translate("¿Eres cooperativa o productor? Tu cuenta se crea con el enlace de invitación de la tostadora que te compra. Pídeselo y ábrelo para registrarte y vincularte.")}</p>}
       {!invited && <details className="demo-access"><summary>Probar con datos de demostración</summary>
         <p>Cuentas creadas con <code>python -m app.seed_demo</code> en el servidor.</p>
         <button disabled={busy} onClick={()=>void enter(DEMO_EMAILS.tostadora,DEMO_PASSWORD)}>Entrar como tostadora →</button>
