@@ -927,3 +927,5 @@ tbody tr:hover {
 .lot-docs button { justify-self: start; }
 .lot-docs { margin-top: 1.25rem; }
 .demo-access summary { cursor: pointer; color: var(--action); font-weight: 650; }
+
+.coop-note { font-size: .92rem; color: var(--muted, #57534e); border-left: 3px solid var(--action); padding-left: .75rem; margin-top: 1rem; }
