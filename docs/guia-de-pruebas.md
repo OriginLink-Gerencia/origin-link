@@ -147,6 +147,8 @@ Publica un segundo lote con estos datos (los no indicados déjalos en blanco):
 | Campo | Valor |
 |---|---|
 | Región / Zona | `Cajamarca` / `San Ignacio` |
+| Parcela o finca | `Finca La Esperanza` |
+| Altitud | `1750` |
 | Variedad | `Gesha` |
 | Proceso | `Otro` |
 | Detalle del proceso | `Lavado con fermentación anaeróbica de 72 h` |
@@ -203,7 +205,7 @@ Ventana **tostadora**. Menú *Lotes* → *Registrar lote manual* (aparece porque
 
 | # | Acción | Datos | Resultado esperado | ✔ |
 |---|---|---|---|---|
-| 6.1 | Elige el proveedor `Finca Don Pepe` y completa | Región `Junín`, Variedad `Catimor`, Proceso `Natural`, Año `2026`, Altitud `1400`, Código `DONPEPE-2026-01`, Kg por saco `69`, Precio `24`, Disponibilidad `120`, Plazo `5` días, Moneda Soles | Se guarda y aparece en *Lotes* con la etiqueta "Registrado por el tostador" | ☐ |
+| 6.1 | Elige el proveedor `Finca Don Pepe` y completa | Región `Junín`, Variedad `Catimor`, Proceso `Natural`, Año `2026`, Parcela o finca `Finca Don Pepe`, Altitud `1400`, Código `DONPEPE-2026-01`, Kg por saco `69`, Precio `24`, Disponibilidad `120`, Pedido mínimo `30`, Plazo `5` días, Moneda Soles | Se guarda y aparece en *Lotes* con la etiqueta "Registrado por el tostador" | ☐ |
 | 6.2 | Entra con la cooperativa a *Mis lotes* | — | **No** ve este lote (es privado de la tostadora) | ☐ |
 
 ---
@@ -294,7 +296,7 @@ Ventana **tostadora**, menú *Inventario*.
 |---|---|---|---|---|
 | 9.1 | Mira *Existencias por lote* | — | `VV-2026-01`: **90 kg**; `VV-2026-02`: **46 kg** (las recepciones generaron las entradas) | ☐ |
 | 9.2 | *Registrar movimiento*: Lote `VV-2026-01`, Tipo `Consumo`, Cantidad `20`, Motivo `Tueste del lunes` → *Guardar movimiento* | — | Existencias de `VV-2026-01`: **70 kg** | ☐ |
-| 9.3 | Tipo `Merma`, Cantidad `5`, Motivo `Piedras y defectos` | — | **65 kg** | ☐ |
+| 9.3 | Vuelve a elegir el lote `VV-2026-01` (el selector regresa al primer lote después de guardar). Tipo `Merma`, Cantidad `5`, Motivo `Piedras y defectos` | — | **65 kg** | ☐ |
 | 9.4 | Tipo `Ajuste`, "Variación con signo" `-3`, sin motivo | — | No guarda: el motivo es obligatorio en los ajustes | ☐ |
 | 9.5 | Mismo ajuste con Motivo `Conteo físico` | — | **62 kg** | ☐ |
 | 9.6 | **Prueba de error:** Consumo de `1000` kg | — | "La cantidad supera las existencias del lote"; no se registra | ☐ |
@@ -332,6 +334,8 @@ En *Inventario* abre *Importar historial de consumo*. El archivo debe tener las 
 | 10.2.4 | En *Balance de abastecimiento* revisa | El saldo descuenta las existencias y las compras con entrega prevista en 28 días (la compra #3 pendiente cuenta como "Por recibir") | ☐ |
 
 ### 10.3 Recomendación de compra, sacos y presupuesto
+
+> La propuesta por sacos y el presupuesto aparecen solo cuando el lote necesita reposición (el plazo de reposición supera la cobertura). Si no los ves en un lote, elige otro lote o importa antes un historial de consumo más largo (sección 10.1).
 
 | # | Acción | Resultado esperado | ✔ |
 |---|---|---|---|
@@ -384,7 +388,7 @@ En el panel "Del pedido tostado al café verde":
 |---|---|---|---|
 | 13.1 | Pulsa el botón de idioma de la barra superior | La interfaz cambia a inglés y vuelve a español | ☐ |
 | 13.2 | Pulsa el botón de tema | Cambia entre claro y oscuro y lo recuerda al recargar | ☐ |
-| 13.3 | Con el teclado, pulsa Tab al entrar a una pantalla | El primer enlace es "Ir al contenido" y los campos muestran el foco | ☐ |
+| 13.3 | Con el teclado, pulsa Tab al entrar a una pantalla | El primer enlace tras recargar la pantalla es "Ir al contenido" y los campos muestran el foco | ☐ |
 | 13.4 | Reduce la ventana al ancho de un teléfono | Se sigue pudiendo usar el menú y los formularios | ☐ |
 
 ---

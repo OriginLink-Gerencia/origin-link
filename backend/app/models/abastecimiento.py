@@ -122,6 +122,12 @@ class MovimientoInventario(Base):
     creado_en: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     lote: Mapped[Lote] = relationship()
+    recepcion: Mapped[Recepcion | None] = relationship()
+
+    @property
+    def compra_id(self) -> int | None:
+        """Compra de origen: solo las ENTRADA vienen de una recepción."""
+        return self.recepcion.compra_id if self.recepcion is not None else None
 
 
 class ConsumoHistorico(Base):

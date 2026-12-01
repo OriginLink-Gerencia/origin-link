@@ -114,3 +114,13 @@ def test_listado_con_filtros_y_aislamiento(como, stock):
     assert len(c.get(MOVS, params={"tipo": "CONSUMO"}).json()) == 2
     assert len(c.get(MOVS, params={"desde": "2026-11-11", "hasta": "2026-11-14"}).json()) == 1
     assert como("b").get(MOVS).json() == []
+
+
+def test_la_entrada_por_recepcion_indica_su_compra_y_el_resto_no(como, usuarios, stock):
+    lote = stock(40)
+    como("a").post(MOVS, json=_mov(lote.id, "CONSUMO", 8))
+    movs = como("a").get(MOVS).json()
+    entrada = next(m for m in movs if m["tipo"] == "ENTRADA")
+    consumo = next(m for m in movs if m["tipo"] == "CONSUMO")
+    assert isinstance(entrada["compra_id"], int)
+    assert consumo["compra_id"] is None

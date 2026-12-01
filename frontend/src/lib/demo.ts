@@ -72,6 +72,7 @@ export type Order = {
   due: string;
   receipts: Receipt[];
   closed?: boolean;
+  status?: string; // estado de la compra (Pendiente, Recibida, Anulada)
   roaster?: string;
   roasterId?: number;
   currency?: string; // J3

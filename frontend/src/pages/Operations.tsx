@@ -404,7 +404,7 @@ export function Inventory() {
                         Compra #{m.order} ·{" "}
                       </Link>
                     )}
-                    {m.note || "Registro manual"}
+                    {m.note || (m.order ? "Recepción de la compra" : "Registro manual")}
                   </td>
                 </tr>
               ))}

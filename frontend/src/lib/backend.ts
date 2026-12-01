@@ -93,6 +93,7 @@ export type MovementDTO = {
   cantidad_kg: number;
   fecha: string;
   motivo: string | null;
+  compra_id?: number | null;
 };
 export type ReceivedOrderDTO = {
   id: number;
@@ -237,6 +238,7 @@ export const toReceivedOrder = (p: ReceivedOrderDTO): Order => ({
   due: p.fecha_entrega_acordada,
   receipts: p.recibido_kg > 0 ? [{ date: p.fecha_entrega_acordada, kg: p.recibido_kg, note: "" }] : [],
   closed: p.estado !== "PENDIENTE",
+  status: p.estado.charAt(0) + p.estado.slice(1).toLowerCase(),
   roaster: p.tostador,
 });
 
@@ -248,6 +250,7 @@ export const toMovement = (m: MovementDTO): Movement => ({
   kg: m.cantidad_kg,
   date: m.fecha,
   note: m.motivo ?? "",
+  order: m.compra_id ?? undefined,
 });
 export const movementCodes = { Consumo: "CONSUMO", Merma: "MERMA", Ajuste: "AJUSTE" } as const;
 

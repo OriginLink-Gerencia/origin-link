@@ -133,6 +133,7 @@ class MovimientoOut(Esquema):
     cantidad_kg: KgConSigno
     fecha: dt.date
     motivo: str | None
+    compra_id: int | None = None  # compra de origen (solo en las ENTRADA)
     creado_en: dt.datetime
 
 
